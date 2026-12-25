@@ -284,3 +284,126 @@ impl RenderOnce for Button {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, VisualTestContext, px};
+
+    use super::*;
+
+    struct TestView {
+        label: &'static str,
+        disabled: bool,
+        loading: bool,
+        clicks: usize,
+    }
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().flex().items_start().child(
+                div().debug_selector(|| "button".into()).child(
+                    Button::new("button", self.label)
+                        .loading(self.loading)
+                        .disabled(self.disabled)
+                        .on_click(cx.listener(|this, _, _, _| this.clicks += 1)),
+                ),
+            )
+        }
+    }
+
+    fn open(
+        cx: &mut TestAppContext,
+        disabled: bool,
+    ) -> (gpui::Entity<TestView>, &mut VisualTestContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView {
+                label: "Add",
+                disabled,
+                loading: false,
+                clicks: 0,
+            }
+        });
+        cx.run_until_parked();
+        (view, cx)
+    }
+
+    fn click_button(cx: &mut VisualTestContext) {
+        let bounds = cx.debug_bounds("button").unwrap();
+        cx.simulate_click(bounds.center(), Modifiers::none());
+    }
+
+    #[gpui::test]
+    fn mouse_click_calls_handler(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx, false);
+        click_button(cx);
+        assert_eq!(view.read_with(cx, |view, _| view.clicks), 1);
+    }
+
+    #[gpui::test]
+    fn tab_then_enter_or_space_calls_handler(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx, false);
+        cx.simulate_keystrokes("tab");
+        for (key, clicks) in [("enter", 1), ("space", 2)] {
+            let keystroke = gpui::Keystroke::parse(key).unwrap();
+            cx.simulate_event(gpui::KeyDownEvent {
+                keystroke: keystroke.clone(),
+                is_held: false,
+                prefer_character_input: false,
+            });
+            cx.simulate_event(gpui::KeyUpEvent { keystroke });
+            assert_eq!(view.read_with(cx, |view, _| view.clicks), clicks, "{key}");
+        }
+    }
+
+    #[gpui::test]
+    fn disabled_button_ignores_clicks_and_tab(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx, true);
+        click_button(cx);
+        cx.simulate_keystrokes("tab");
+        assert_eq!(view.read_with(cx, |view, _| view.clicks), 0);
+        cx.update(|window, cx| assert!(window.focused(cx).is_none()));
+    }
+
+    #[gpui::test]
+    fn loading_button_ignores_clicks_and_keeps_its_size_and_focus(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx, false);
+        cx.simulate_keystrokes("tab");
+        let before = cx.debug_bounds("button").unwrap();
+        view.update(cx, |view, cx| {
+            view.loading = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("button").unwrap(), before);
+        click_button(cx);
+        assert_eq!(view.read_with(cx, |view, _| view.clicks), 0);
+        cx.update(|window, cx| assert!(window.focused(cx).is_some()));
+    }
+
+    #[gpui::test]
+    fn size_follows_the_tokens(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx, false);
+        // One line of text and its padding make exactly one target.
+        assert_eq!(cx.debug_bounds("button").unwrap().size.height, px(40.));
+
+        for (font_size, is_square) in [(4., true), (28., false)] {
+            view.update(cx, |view, cx| {
+                view.label = "i";
+                let mut theme = Theme::get(cx).clone();
+                theme.button.font_size = px(font_size);
+                theme.apply(cx);
+            });
+            cx.run_until_parked();
+            let size = cx.debug_bounds("button").unwrap().size;
+            if is_square {
+                assert_eq!((size.width, size.height), (px(40.), px(40.)));
+            } else {
+                // A line of 42 fits in 48, and the padding of 21 snaps to 24.
+                assert_eq!(size.height, px(24. + 48. + 24.));
+                assert!(size.width > px(48. + 48.), "{size:?}");
+            }
+        }
+    }
+}

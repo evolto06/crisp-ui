@@ -136,3 +136,75 @@ impl Element for Nested {
         self.child.paint(window, cx);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::{cell::RefCell, rc::Rc};
+
+    use gpui::{Context, Render, TestAppContext, div, px};
+
+    use super::*;
+    use crate::{Card, Toolbar};
+
+    #[test]
+    fn inner_radius_follows_the_concentric_rule() {
+        let container = |radius, padding, border_width| Container {
+            radius: px(radius),
+            padding: px(padding),
+            border_width: px(border_width),
+        };
+        assert_eq!(container(16., 8., 1.).inner_radius(px(4.)), px(7.));
+        assert_eq!(container(16., 24., 0.).inner_radius(px(4.)), px(4.));
+    }
+
+    type Radii = Rc<RefCell<Vec<(&'static str, Pixels)>>>;
+
+    /// Records the radius that a control would get in its place.
+    #[derive(IntoElement)]
+    struct Probe(&'static str, Radii);
+
+    impl RenderOnce for Probe {
+        fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+            self.1.borrow_mut().push((self.0, control_radius(cx)));
+            div()
+        }
+    }
+
+    struct TestView(Radii);
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.0.borrow_mut().clear();
+            let probe = |name| Probe(name, self.0.clone());
+            div()
+                .child(probe("standalone"))
+                .child(
+                    Card::new()
+                        .child(probe("card"))
+                        .child(
+                            Toolbar::new("toolbar", "Tools").child(div().child(probe("toolbar"))),
+                        )
+                        .child(probe("card again")),
+                )
+                .child(probe("standalone again"))
+        }
+    }
+
+    #[gpui::test]
+    fn controls_follow_the_innermost_container(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let radii = Radii::default();
+        let view_radii = radii.clone();
+        cx.add_window_view(move |_, _| TestView(view_radii));
+        assert_eq!(
+            *radii.borrow(),
+            [
+                ("standalone", px(8.)),
+                ("card", px(4.)),
+                ("toolbar", px(8.)),
+                ("card again", px(4.)),
+                ("standalone again", px(8.)),
+            ]
+        );
+    }
+}

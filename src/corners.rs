@@ -100,3 +100,62 @@ pub(crate) fn accent_bar(edge: Edge, color: Hsla, theme: &Theme) -> Option<impl 
         }
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Container, Mode, Palette};
+
+    #[test]
+    fn radius_grows_with_size() {
+        for corners in [Corners::Soft, Corners::Round] {
+            let radius = RadiusScale::from(corners);
+            let sizes = [
+                radius.min,
+                radius.chip,
+                radius.control,
+                radius.card,
+                radius.sheet,
+            ];
+            assert!(sizes.is_sorted_by(|a, b| a < b), "{corners:?}");
+        }
+    }
+
+    #[test]
+    fn a_24_card_with_8_of_padding_holds_a_16_button() {
+        for border_width in [px(0.), px(1.)] {
+            let card = Container {
+                radius: px(24.),
+                padding: Space::S8.inside(border_width),
+                border_width,
+            };
+            assert_eq!(card.inner_radius(px(4.)), px(16.));
+        }
+    }
+
+    #[test]
+    fn sharp_corners_are_never_rounded() {
+        let theme = Theme::new(Palette::default(), Mode::Light).with_corners(Corners::Sharp);
+        assert_eq!(theme.radius.full, px(0.));
+        let card = Container {
+            radius: theme.radius.card,
+            padding: Space::S16.px(),
+            border_width: theme.border_width,
+        };
+        assert_eq!(card.inner_radius(theme.radius.min), px(0.));
+    }
+
+    #[test]
+    fn only_corners_away_from_the_edge_are_rounded() {
+        let mut sheet = rounded_except(div(), px(24.), &[Edge::Left, Edge::Right, Edge::Bottom]);
+        let corners = &sheet.style().corner_radii;
+        assert_eq!(corners.top_left, Some(px(0.).into()));
+
+        let mut sheet = rounded_except(div(), px(24.), &[Edge::Bottom]);
+        let corners = &sheet.style().corner_radii;
+        assert_eq!(corners.top_left, Some(px(24.).into()));
+        assert_eq!(corners.top_right, Some(px(24.).into()));
+        assert_eq!(corners.bottom_left, Some(px(0.).into()));
+        assert_eq!(corners.bottom_right, Some(px(0.).into()));
+    }
+}

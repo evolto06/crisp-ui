@@ -209,3 +209,26 @@ impl RenderOnce for FileDrop {
             )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_accepts_what_was_asked_for() {
+        let paths = |names: &[&str]| names.iter().map(PathBuf::from).collect::<Vec<_>>();
+        let images = ["png".into(), "jpg".into()];
+        assert!(check(paths(&["a.PNG"]), &images, false).is_ok());
+        assert!(check(paths(&["a.png", "b.jpg"]), &images, true).is_ok());
+        assert_eq!(
+            check(paths(&["a.png", "b.jpg"]), &images, false),
+            Err("Choose one file".into())
+        );
+        assert_eq!(
+            check(paths(&["a.png", "b.txt"]), &images, true),
+            Err("Choose only files of this kind: PNG, JPG".into())
+        );
+        assert!(check(paths(&["Makefile"]), &images, true).is_err());
+        assert!(check(paths(&["Makefile"]), &[], true).is_ok());
+    }
+}

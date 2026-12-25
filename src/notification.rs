@@ -272,3 +272,48 @@ fn card(id: usize, notification: Notification, theme: &Theme) -> AnyElement {
         .child(nested(container, content));
     accessible(element, move |node| node.set_live(live)).into_any_element()
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Render, TestAppContext};
+
+    use super::*;
+    use crate::Page;
+
+    struct TestView;
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            Page::new()
+        }
+    }
+
+    #[gpui::test]
+    fn messages_go_away_but_errors_and_actions_stay(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (_, cx) = cx.add_window_view(|_, _| TestView);
+        let titles = |cx: &mut gpui::VisualTestContext| -> Vec<SharedString> {
+            cx.update(|_, cx| {
+                cx.default_global::<Notifications>()
+                    .windows
+                    .values()
+                    .flatten()
+                    .map(|shown| shown.notification.title.clone())
+                    .collect()
+            })
+        };
+        cx.update(|window, cx| {
+            Notification::new(Tone::Success, "Oldest").show(window, cx);
+            Notification::new(Tone::Success, "Saved").show(window, cx);
+            Notification::new(Tone::Danger, "Failed").show(window, cx);
+            Notification::new(Tone::Neutral, "Deleted")
+                .action("Undo", |_, _| ())
+                .show(window, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(titles(cx), ["Saved", "Failed", "Deleted"]);
+        cx.executor().advance_clock(VISIBLE_FOR);
+        cx.run_until_parked();
+        assert_eq!(titles(cx), ["Failed", "Deleted"]);
+    }
+}

@@ -92,3 +92,26 @@ impl<E: Element, F: Fn(&mut Node) + 'static> Element for Accessible<E, F> {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{div, prelude::*};
+
+    use super::*;
+
+    #[test]
+    fn states_are_reported_with_the_name() {
+        let button = accessible(
+            div().id("save").role(Role::Button).aria_label("Save"),
+            |node| {
+                node.set_disabled();
+                node.set_busy();
+            },
+        );
+        assert_eq!(button.a11y_role(), Some(Role::Button));
+        let mut node = Node::new(Role::Button);
+        button.write_a11y_info(&mut node);
+        assert_eq!(node.label(), Some("Save"));
+        assert!(node.is_disabled() && node.is_busy());
+    }
+}

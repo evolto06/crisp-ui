@@ -86,3 +86,16 @@ impl RenderOnce for Avatar {
             })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn initials_are_from_the_first_and_last_word() {
+        assert_eq!(initials("Andrea Pendleton"), "AP");
+        assert_eq!(initials("Jeanne d'Arc (Alter)"), "J(");
+        assert_eq!(initials("gilbert"), "G");
+        assert_eq!(initials(""), "");
+    }
+}

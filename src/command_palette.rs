@@ -232,3 +232,43 @@ impl Render for CommandPalette {
         .into_any_element()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use gpui::TestAppContext;
+
+    use super::*;
+
+    #[gpui::test]
+    fn runs_the_command_that_was_searched_for(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let log = Rc::new(RefCell::new(Vec::new()));
+        let command = |name: &'static str| {
+            let log = log.clone();
+            Command::new(name, move |_, _| log.borrow_mut().push(name))
+        };
+        let commands = ["New file", "Open file", "Open settings"].map(command);
+        let (palette, cx) = cx.add_window_view(|window, cx| {
+            window.activate_window();
+            CommandPalette::new(commands, window, cx)
+        });
+        let open = |cx: &mut gpui::VisualTestContext| {
+            palette.update(cx, |palette, cx| palette.open(cx));
+            cx.run_until_parked();
+        };
+        open(cx);
+        cx.simulate_input("open");
+        cx.simulate_keystrokes("down enter");
+        assert!(!palette.read_with(cx, |palette, cx| palette.is_open(cx)));
+        open(cx);
+        // The last search is gone.
+        cx.simulate_keystrokes("enter");
+        open(cx);
+        cx.simulate_input("nothing");
+        cx.simulate_keystrokes("enter escape");
+        assert!(!palette.read_with(cx, |palette, cx| palette.is_open(cx)));
+        assert_eq!(*log.borrow(), ["Open settings", "New file"]);
+    }
+}

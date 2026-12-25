@@ -304,3 +304,53 @@ impl RenderOnce for Navigation {
             .child(ScrollArea::new("navigation").child(list))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, point, size};
+
+    use super::*;
+
+    struct TestView(usize);
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            Sidebar::new("sidebar", "App", self.0)
+                .item("First", None)
+                .item("Second", None)
+                .item("Third", None)
+                .on_change(cx.processor(|this: &mut Self, index, _, cx| {
+                    this.0 = index;
+                    cx.notify();
+                }))
+                .child(div().debug_selector(|| "content".into()).child("Content"))
+        }
+    }
+
+    #[gpui::test]
+    fn moves_behind_a_button_in_a_narrow_window(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView(0)
+        });
+        cx.simulate_resize(size(px(1000.), px(600.)));
+        let left = |cx: &mut gpui::VisualTestContext| cx.debug_bounds("content").unwrap().left();
+        assert_eq!(left(cx), WIDTH);
+        cx.simulate_keystrokes("tab down");
+        assert_eq!(view.read_with(cx, |view, _| view.0), 1);
+
+        cx.simulate_resize(size(px(400.), px(600.)));
+        assert_eq!(left(cx), px(0.));
+        cx.simulate_click(point(px(28.), px(28.)), Modifiers::none());
+        cx.run_until_parked();
+        // The title is 48 high, then 8 of padding and two items with a gap.
+        let third = point(px(100.), px(48. + 8. + 44. * 2. + 20.));
+        cx.simulate_click(third, Modifiers::none());
+        assert_eq!(view.read_with(cx, |view, _| view.0), 2);
+        // The list is gone, so the same click doesn't reach the first item.
+        cx.run_until_parked();
+        cx.simulate_click(point(px(100.), px(76.)), Modifiers::none());
+        assert_eq!(view.read_with(cx, |view, _| view.0), 2);
+    }
+}

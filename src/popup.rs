@@ -361,3 +361,25 @@ impl Popup {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_skip_disabled_items() {
+        let items = ["Copy", "Cut", "Paste"].map(|label| PopupItem {
+            is_disabled: label == "Cut",
+            ..SharedString::from(label).into()
+        });
+        assert_eq!(item_for_key("down", 0, &items), Some(2));
+        assert_eq!(item_for_key("down", 2, &items), Some(2));
+        assert_eq!(item_for_key("up", 2, &items), Some(0));
+        assert_eq!(item_for_key("end", 0, &items), Some(2));
+        assert_eq!(item_for_key("x", 0, &items), None);
+        assert_eq!(item_for_letter("c", 0, &items), Some(0));
+        assert_eq!(item_for_letter("P", 0, &items), Some(2));
+        assert_eq!(item_for_key("down", 0, &[]), None);
+        assert_eq!(item_for_letter("c", 0, &[]), None);
+    }
+}

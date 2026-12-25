@@ -227,3 +227,49 @@ impl Render for ThemeEditor {
             )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    use super::*;
+
+    #[gpui::test]
+    fn follows_and_changes_the_theme(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (editor, cx) = cx.add_window_view(ThemeEditor::new);
+        // The application changes the theme.
+        cx.update(|_, cx| {
+            Theme::new(preset(1), Mode::Dark)
+                .with_corners(Corners::Sharp)
+                .apply(cx)
+        });
+        cx.run_until_parked();
+        let accent = editor.read_with(cx, |editor, _| editor.colors[0].clone());
+        assert_eq!(
+            accent.read_with(cx, |picker, _| to_hex(picker.color())),
+            "#0B7A75"
+        );
+
+        // The user changes a color, and the rest stays.
+        accent.update(cx, |picker, cx| {
+            picker.set_color(rgb(0xc2416b), cx);
+            cx.emit(ColorPickerEvent::Changed);
+        });
+        let code = cx.update(|_, cx| code(Theme::get(cx)));
+        assert_eq!(
+            code,
+            "let palette = Palette {
+    accent: rgb(0xc2416b).into(),
+    neutral: rgb(0x55717a).into(),
+    danger: rgb(0xc8322b).into(),
+    success: rgb(0x1f8a4c).into(),
+    warning: rgb(0xc77700).into(),
+};
+Theme::new(palette, Mode::Dark)
+    .with_corners(Corners::Sharp)
+    .apply(cx);
+"
+        );
+    }
+}

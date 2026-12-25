@@ -184,3 +184,36 @@ impl Render for NumberInput {
         self.field.read(cx).frame(input, Theme::get(cx))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    use super::*;
+
+    #[gpui::test]
+    fn keys_and_typing_change_the_number(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (input, cx) = cx.add_window_view(|window, cx| {
+            window.activate_window();
+            NumberInput::new("Buff", 0.5, 0.0..=2., window, cx).with_step(0.1, cx)
+        });
+        cx.update(|window, cx| input.focus_handle(cx).focus(window, cx));
+        let value = |cx: &mut gpui::VisualTestContext| input.read_with(cx, |input, _| input.value);
+
+        cx.simulate_keystrokes("up up");
+        assert_eq!(value(cx), Some(0.7));
+        cx.simulate_keystrokes("pageup pageup");
+        assert_eq!(value(cx), Some(2.));
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input("1.25");
+        assert_eq!(value(cx), Some(1.25));
+        cx.simulate_input("x");
+        assert_eq!(value(cx), None);
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input("3");
+        assert_eq!(value(cx), None);
+        cx.simulate_keystrokes("down");
+        assert_eq!(value(cx), Some(0.));
+    }
+}

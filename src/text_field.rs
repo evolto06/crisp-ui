@@ -1283,3 +1283,169 @@ impl Element for EditableText {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{TestAppContext, VisualTestContext};
+
+    use super::*;
+
+    fn open<'a>(
+        cx: &'a mut TestAppContext,
+        text: &'static str,
+    ) -> (Entity<TextField>, &'a mut VisualTestContext) {
+        cx.update(crate::init);
+        let (field, cx) = cx.add_window_view(|window, cx| {
+            window.activate_window();
+            TextField::new("Attack", window, cx).with_text(text)
+        });
+        cx.update(|window, cx| field.focus_handle(cx).focus(window, cx));
+        cx.run_until_parked();
+        (field, cx)
+    }
+
+    #[track_caller]
+    fn assert_text(field: &Entity<TextField>, cx: &mut VisualTestContext, expected: &str) {
+        let text = field.read_with(cx, |field, _| field.text().clone());
+        assert_eq!(text, expected);
+    }
+
+    #[gpui::test]
+    fn typing_is_one_undo_step(cx: &mut TestAppContext) {
+        let (field, cx) = open(cx, "");
+        cx.simulate_input("abc");
+        assert_text(&field, cx, "abc");
+        cx.simulate_keystrokes("backspace");
+        assert_text(&field, cx, "ab");
+        cx.simulate_keystrokes("ctrl-z");
+        assert_text(&field, cx, "abc");
+        cx.simulate_keystrokes("ctrl-z");
+        assert_text(&field, cx, "");
+        cx.simulate_keystrokes("ctrl-shift-z ctrl-y");
+        assert_text(&field, cx, "ab");
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input("xyz");
+        cx.simulate_keystrokes("ctrl-z");
+        assert_text(&field, cx, "ab");
+    }
+
+    #[gpui::test]
+    fn deletes_whole_characters_and_words(cx: &mut TestAppContext) {
+        // The family emoji is one character made of several code points.
+        let (field, cx) = open(cx, "one two é👨‍👩‍👧");
+        cx.simulate_keystrokes("end backspace");
+        assert_text(&field, cx, "one two é");
+        cx.simulate_keystrokes("backspace");
+        assert_text(&field, cx, "one two ");
+        cx.simulate_keystrokes("ctrl-backspace");
+        assert_text(&field, cx, "one ");
+        cx.simulate_keystrokes("home delete");
+        assert_text(&field, cx, "ne ");
+    }
+
+    #[gpui::test]
+    fn cut_copy_and_paste(cx: &mut TestAppContext) {
+        let (field, cx) = open(cx, "one two");
+        cx.simulate_keystrokes("home ctrl-shift-right ctrl-x");
+        assert_text(&field, cx, " two");
+        cx.simulate_keystrokes("end ctrl-v");
+        assert_text(&field, cx, " twoone");
+        cx.write_to_clipboard(ClipboardItem::new_string("a\r\nb".into()));
+        cx.simulate_keystrokes("ctrl-a ctrl-v");
+        assert_text(&field, cx, "a b");
+    }
+
+    #[gpui::test]
+    fn composed_text_is_replaced_until_it_is_final(cx: &mut TestAppContext) {
+        let (field, cx) = open(cx, "攻");
+        cx.update(|window, cx| {
+            field.update(cx, |field, cx| {
+                field.replace_and_mark_text_in_range(None, "に", Some(1..1), window, cx);
+                field.replace_and_mark_text_in_range(None, "にほん", Some(3..3), window, cx);
+                assert_eq!(field.marked_text_range(window, cx), Some(1..4));
+                field.replace_text_in_range(None, "日本", window, cx);
+                assert_eq!(field.marked_text_range(window, cx), None);
+            })
+        });
+        assert_text(&field, cx, "攻日本");
+        cx.simulate_keystrokes("ctrl-z");
+        assert_text(&field, cx, "攻");
+    }
+
+    fn text(field: &Entity<TextField>, cx: &VisualTestContext) -> SharedString {
+        field.read_with(cx, |field, _| field.text.clone())
+    }
+
+    fn open_area(cx: &mut TestAppContext) -> (Entity<TextField>, &mut VisualTestContext) {
+        cx.update(crate::init);
+        let (field, cx) = cx.add_window_view(|window, cx| {
+            window.activate_window();
+            TextField::new("Notes", window, cx).with_rows(3)
+        });
+        cx.update(|window, cx| field.focus_handle(cx).focus(window, cx));
+        cx.run_until_parked();
+        (field, cx)
+    }
+
+    #[gpui::test]
+    fn an_area_has_several_lines(cx: &mut TestAppContext) {
+        let (field, cx) = open_area(cx);
+        cx.simulate_input("first");
+        cx.simulate_keystrokes("enter");
+        cx.simulate_input("second line");
+        assert_eq!(text(&field, cx), "first\nsecond line");
+
+        // Up from the end of the longer line goes to the end of the shorter
+        // one, and Down goes back to the same column.
+        cx.simulate_keystrokes("up");
+        assert_eq!(field.read_with(cx, |field, _| field.cursor()), 5);
+        cx.simulate_keystrokes("down");
+        assert_eq!(field.read_with(cx, |field, _| field.cursor()), 17);
+        cx.simulate_keystrokes("home");
+        assert_eq!(field.read_with(cx, |field, _| field.cursor()), 6);
+        cx.simulate_keystrokes("shift-up");
+        assert_eq!(
+            field.read_with(cx, |field, _| field.selection.clone()),
+            0..6
+        );
+        cx.simulate_keystrokes("delete ctrl-end enter enter");
+        assert_eq!(text(&field, cx), "second line\n\n");
+        assert_eq!(field.read_with(cx, |field, _| field.row()), 13..13);
+    }
+
+    #[gpui::test]
+    fn an_area_wraps_and_scrolls_to_the_cursor(cx: &mut TestAppContext) {
+        let (field, cx) = open_area(cx);
+        cx.simulate_resize(size(px(200.), px(400.)));
+        for _ in 0..12 {
+            cx.simulate_input("some words ");
+        }
+        cx.run_until_parked();
+        let row = field.read_with(cx, |field, _| {
+            assert!(field.layout.as_ref().unwrap().row_count() > 3);
+            field.row()
+        });
+        assert!(row.start > 0);
+        // The last row is inside the visible part of the field.
+        let cursor_y = |cx: &mut VisualTestContext| {
+            field.read_with(cx, |field, _| {
+                let layout = field.layout.as_ref().unwrap();
+                field.last_bounds.unwrap().top() + layout.position(field.cursor()).y
+            })
+        };
+        let label_and_gap = px(24. + 8. + 8.);
+        assert_eq!(cursor_y(cx), label_and_gap + px(24. * 2.));
+        cx.simulate_keystrokes("ctrl-home");
+        cx.run_until_parked();
+        assert_eq!(cursor_y(cx), label_and_gap);
+        // Down reaches every row, and each one starts after the one before it.
+        let rows = field.read_with(cx, |field, _| field.layout.as_ref().unwrap().row_count());
+        let mut starts = vec![0];
+        for _ in 1..rows {
+            cx.simulate_keystrokes("end down home");
+            starts.push(field.read_with(cx, |field, _| field.cursor()));
+        }
+        assert!(starts.is_sorted_by(|a, b| a < b), "{starts:?}");
+        assert_eq!(starts.last(), Some(&row.start));
+    }
+}

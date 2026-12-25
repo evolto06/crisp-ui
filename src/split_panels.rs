@@ -288,3 +288,52 @@ fn follow_drag(
     .left(px(0.))
     .size_full()
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, point, size};
+
+    use super::*;
+
+    struct TestView;
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let second = div().size_full().debug_selector(|| "second".into());
+            SplitPanels::new("split", div(), second)
+                .initial_size(px(200.))
+                .min_sizes(px(100.), px(100.))
+        }
+    }
+
+    #[gpui::test]
+    fn the_line_can_be_dragged_and_keeps_both_areas(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (_, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView
+        });
+        cx.simulate_resize(size(px(600.), px(300.)));
+        cx.run_until_parked();
+        let left = |cx: &mut gpui::VisualTestContext| {
+            cx.run_until_parked();
+            // The line is one pixel wide.
+            cx.debug_bounds("second").unwrap().left() - px(1.)
+        };
+        assert_eq!(left(cx), px(200.));
+        let none = Modifiers::none();
+        cx.simulate_mouse_down(point(px(205.), px(50.)), MouseButton::Left, none);
+        cx.simulate_mouse_move(point(px(305.), px(50.)), MouseButton::Left, none);
+        assert_eq!(left(cx), px(300.));
+        cx.simulate_mouse_move(point(px(900.), px(50.)), MouseButton::Left, none);
+        assert_eq!(left(cx), px(500.));
+        cx.simulate_mouse_up(point(px(900.), px(50.)), MouseButton::Left, none);
+        // A smaller window takes the room from the first area.
+        cx.simulate_resize(size(px(400.), px(300.)));
+        assert_eq!(left(cx), px(300.));
+        cx.simulate_keystrokes("left");
+        assert_eq!(left(cx), px(284.));
+        cx.simulate_keystrokes("home");
+        assert_eq!(left(cx), px(100.));
+    }
+}

@@ -165,3 +165,38 @@ impl RenderOnce for Accordion {
             .children(items)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, point};
+
+    use super::*;
+
+    struct TestView;
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let item = |title: &'static str| {
+                AccordionItem::new(title).child(div().debug_selector(move || title.into()))
+            };
+            Accordion::new("accordion")
+                .single()
+                .item(item("first").initially_open(true))
+                .item(item("second"))
+        }
+    }
+
+    #[gpui::test]
+    fn opening_one_section_closes_the_other(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (_, cx) = cx.add_window_view(|_, _| TestView);
+        assert!(cx.debug_bounds("first").is_some());
+        assert!(cx.debug_bounds("second").is_none());
+        // The first section is 4 + 40 + 4 + 16 + 4 high.
+        cx.simulate_click(point(px(20.), px(68. + 24.)), Modifiers::none());
+        assert!(cx.debug_bounds("first").is_none());
+        assert!(cx.debug_bounds("second").is_some());
+        cx.simulate_click(point(px(20.), px(48. + 24.)), Modifiers::none());
+        assert!(cx.debug_bounds("second").is_none());
+    }
+}

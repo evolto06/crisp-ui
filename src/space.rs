@@ -76,3 +76,109 @@ impl From<Space> for Length {
         space.0.into()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Entity, Render, TestAppContext, Window, div, prelude::*, size};
+
+    use super::*;
+    use crate::{
+        Button, Card, Checkbox, Corners, Mode, Palette, SegmentedControl, Select, Switch,
+        TextField, Theme, Toolbar,
+    };
+
+    #[test]
+    fn every_length_snaps_to_the_grid() {
+        for (length, nearest, fitting) in [
+            (0., 4., 4.),
+            (5., 4., 8.),
+            (7., 8., 8.),
+            (12., 8., 16.),
+            (12.5, 16., 16.),
+            (21., 24., 24.),
+        ] {
+            assert_eq!(Space::nearest(px(length)).px(), px(nearest), "{length}");
+            assert_eq!(Space::fitting(px(length)).px(), px(fitting), "{length}");
+        }
+    }
+
+    struct TestView(Entity<TextField>);
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let theme = Theme::get(cx);
+            let item = |name: &'static str, child: gpui::AnyElement| {
+                div()
+                    .flex()
+                    .debug_selector(move || name.into())
+                    .child(child)
+            };
+            let button = |id: &'static str| Button::new(id, "Save");
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .items_start()
+                .text_size(theme.body.size)
+                .line_height(theme.body.line_height)
+                .child(item("button", button("a").into_any_element()))
+                .child(item("field", self.0.clone().into_any_element()))
+                .child(item(
+                    "select",
+                    Select::new("select", "Color", ["Silver"], 0).into_any_element(),
+                ))
+                .child(item(
+                    "checkbox",
+                    Checkbox::new("checkbox", "Critical", true).into_any_element(),
+                ))
+                .child(item(
+                    "switch",
+                    Switch::new("switch", "Advantage", true).into_any_element(),
+                ))
+                .child(item(
+                    "segments",
+                    SegmentedControl::new("segments", "Mode", ["Light", "Dark"], 0)
+                        .into_any_element(),
+                ))
+                .child(item(
+                    "card",
+                    Card::new().child(button("b")).into_any_element(),
+                ))
+                .child(item(
+                    "toolbar",
+                    Toolbar::new("toolbar", "Tools")
+                        .child(button("c"))
+                        .into_any_element(),
+                ))
+        }
+    }
+
+    #[gpui::test]
+    fn components_are_as_high_as_the_grid_says(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            TestView(cx.new(|cx| TextField::new("Attack", window, cx).with_hint("Percent")))
+        });
+        cx.simulate_resize(size(px(1000.), px(1000.)));
+        for corners in [Corners::Soft, Corners::Round, Corners::Sharp] {
+            let theme = Theme::new(Palette::default(), Mode::Light).with_corners(corners);
+            let card_padding: f32 = theme.padding.card.px().into();
+            cx.update(|_, cx| theme.apply(cx));
+            cx.run_until_parked();
+            for (name, height) in [
+                ("button", 40.),
+                // Label, gap, field, gap, hint.
+                ("field", 24. + 8. + 40. + 8. + 16.),
+                ("select", 24. + 8. + 40.),
+                ("checkbox", 40.),
+                ("switch", 40.),
+                ("segments", 4. + 40. + 4.),
+                ("card", card_padding + 40. + card_padding),
+                ("toolbar", 8. + 40. + 8.),
+            ] {
+                let bounds = cx.debug_bounds(name).unwrap();
+                assert_eq!(bounds.size.height, px(height), "{name}, {corners:?}");
+            }
+        }
+    }
+}

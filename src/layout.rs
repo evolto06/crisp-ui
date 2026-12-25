@@ -219,3 +219,68 @@ impl RenderOnce for Split {
             )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Bounds, Context, Render, TestAppContext, VisualTestContext, size};
+
+    use super::*;
+
+    struct TestView;
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let item = |name: &'static str| div().h(px(10.)).debug_selector(move || name.into());
+            div()
+                .w_full()
+                .child(Split::new(item("main"), item("aside")))
+                .child(
+                    Columns::new(px(200.))
+                        .child(item("first"))
+                        .child(item("second"))
+                        .child(item("third")),
+                )
+        }
+    }
+
+    fn bounds_at(
+        cx: &mut VisualTestContext,
+        width: f32,
+        names: [&'static str; 3],
+    ) -> [Bounds<Pixels>; 3] {
+        cx.simulate_resize(size(px(width), px(600.)));
+        cx.run_until_parked();
+        names.map(|name| cx.debug_bounds(name).unwrap())
+    }
+
+    #[gpui::test]
+    fn columns_fit_as_many_as_the_width_allows(cx: &mut TestAppContext) {
+        let (_, cx) = cx.add_window_view(|_, _| TestView);
+        let names = ["first", "second", "third"];
+
+        let [first, second, third] = bounds_at(cx, 800., names);
+        assert!(first.top() == second.top() && second.top() == third.top());
+        assert!((first.size.width - third.size.width).abs() < px(1.));
+
+        let [first, second, third] = bounds_at(cx, 500., names);
+        assert!(first.top() == second.top() && second.top() < third.top());
+
+        let [first, second, third] = bounds_at(cx, 150., names);
+        assert!(first.top() < second.top() && second.top() < third.top());
+        assert_eq!(first.size.width, px(150.));
+    }
+
+    #[gpui::test]
+    fn split_stacks_when_narrow(cx: &mut TestAppContext) {
+        let (_, cx) = cx.add_window_view(|_, _| TestView);
+        let names = ["main", "aside", "first"];
+
+        let [main, aside, _] = bounds_at(cx, 1000., names);
+        assert_eq!(main.top(), aside.top());
+        assert!((aside.size.width - px(304.)).abs() < px(2.));
+
+        let [main, aside, _] = bounds_at(cx, 500., names);
+        assert!(main.bottom() < aside.top());
+        assert_eq!((main.size.width, aside.size.width), (px(500.), px(500.)));
+    }
+}

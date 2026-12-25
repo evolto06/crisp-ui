@@ -159,3 +159,59 @@ impl RenderOnce for SegmentedControl {
 fn space_beside_label() -> impl IntoElement {
     div().w(Space::S8).min_w_0().flex_shrink(1000.)
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, point};
+
+    use super::*;
+
+    struct TestView {
+        selected: usize,
+    }
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let view = cx.entity();
+            div().flex().items_start().child(
+                div().debug_selector(|| "control".into()).child(
+                    SegmentedControl::new("card", "Card", ["One", "Two", "Three"], self.selected)
+                        .on_change(move |index, _, cx| {
+                            view.update(cx, |view, cx| {
+                                view.selected = index;
+                                cx.notify();
+                            });
+                        }),
+                ),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn click_selects_an_option(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|_, _| TestView { selected: 0 });
+        let bounds = cx.debug_bounds("control").unwrap();
+        let last = point(bounds.right() - px(20.), bounds.center().y);
+        cx.simulate_click(last, Modifiers::none());
+        assert_eq!(view.read_with(cx, |view, _| view.selected), 2);
+    }
+
+    #[gpui::test]
+    fn arrow_keys_move_and_wrap_the_selection(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView { selected: 0 }
+        });
+        cx.simulate_keystrokes("tab");
+        for (key, expected) in [("right", 1), ("left", 0), ("left", 2), ("right", 0)] {
+            cx.simulate_keystrokes(key);
+            assert_eq!(
+                view.read_with(cx, |view, _| view.selected),
+                expected,
+                "{key}"
+            );
+        }
+    }
+}

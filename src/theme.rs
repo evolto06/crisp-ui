@@ -636,3 +636,101 @@ fn vertical_gradient(top: Hsla, bottom: Hsla) -> Background {
         linear_color_stop(bottom, 1.),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::hsla;
+
+    use super::*;
+
+    #[test]
+    fn default_accent_is_kept() {
+        let palette = Palette::default();
+        let base = Oklch::from(palette.accent);
+        let primary = Theme::new(palette, Mode::Light).primary;
+        let expected: Hsla = base.lighter(0.035).into();
+        assert!(contrast(primary.top, expected) < 1.1);
+        assert_eq!(primary.text, white());
+    }
+
+    #[test]
+    fn text_is_readable_for_any_palette() {
+        for mode in [Mode::Light, Mode::Dark] {
+            for hue in 0..24 {
+                for saturation in [0., 0.5, 1.] {
+                    for lightness in [0., 0.2, 0.4, 0.5, 0.6, 0.8, 1.] {
+                        let color = hsla(hue as f32 / 24., saturation, lightness, 1.);
+                        let theme = Theme::new(
+                            Palette {
+                                accent: color,
+                                neutral: color,
+                                danger: color,
+                                success: color,
+                                warning: color,
+                            },
+                            mode,
+                        );
+                        assert_readable(&theme);
+                    }
+                }
+            }
+        }
+    }
+
+    fn assert_readable(theme: &Theme) {
+        let mut pairs = vec![
+            ("focus ring", theme.focus_ring, theme.background, 4.5),
+            ("focus ring", theme.focus_ring, theme.surface, 4.5),
+            ("outline", theme.control_border, theme.field, 4.5),
+            ("outline", theme.control_border, theme.surface, 4.5),
+            ("outline", theme.control_border, theme.background, 4.5),
+            ("text in a field", theme.text, theme.field, 4.5),
+            ("placeholder", theme.text_muted, theme.field, 4.5),
+            ("error", theme.text_danger, theme.surface, 4.5),
+            ("error", theme.text_danger, theme.background, 4.5),
+            ("accent", theme.text_accent, theme.secondary.top, 4.5),
+            ("accent", theme.text_accent, theme.secondary.bottom, 4.5),
+        ];
+        for tone in theme.tones {
+            pairs.push(("tone", tone.text, tone.background, 4.5));
+            pairs.push(("tone", tone.text, theme.surface, 4.5));
+            pairs.push(("text on a tone", theme.text, tone.background, 4.5));
+        }
+        for text in [theme.text, theme.text_muted] {
+            for on in [theme.background, theme.surface, theme.track] {
+                pairs.push(("text", text, on, 4.5));
+            }
+        }
+        for on in [theme.hover, theme.border] {
+            // A ghost button that is hovered or pressed.
+            pairs.push(("text on a ghost button", theme.text, on, 4.5));
+        }
+        for fill in [theme.primary, theme.secondary, theme.danger, theme.disabled] {
+            for on in [theme.background, theme.surface] {
+                pairs.push(("button border", fill.border, on, 4.5));
+            }
+            for on in [
+                fill.top,
+                fill.bottom,
+                fill.hover_top,
+                fill.hover_bottom,
+                fill.pressed,
+            ] {
+                pairs.push(("fill", fill.text, on, 4.5));
+            }
+        }
+        for color in theme.series {
+            pairs.push(("series", color, theme.surface, 3.));
+        }
+        for (name, color, on, minimum) in pairs {
+            let ratio = contrast(color, on);
+            // Allows for rounding in the conversion between color formats.
+            assert!(
+                ratio >= minimum - 0.02,
+                "{name}: {ratio} for {:?} in {:?}",
+                theme.palette,
+                theme.mode
+            );
+        }
+    }
+}

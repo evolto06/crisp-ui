@@ -27,3 +27,18 @@ pub(crate) fn snap(value: f64, [min, max]: [f64; 2], step: f64) -> f64 {
     let clean: f64 = format(snapped, step).parse().unwrap_or(snapped);
     clean.max(min).min(max)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steps_have_no_rounding_noise() {
+        assert_eq!(snap(0.1 + 0.2, [0., 1.], 0.1), 0.3);
+        assert_eq!(snap(7., [0., 10.], 5.), 5.);
+        assert_eq!(snap(99., [0., 10.], 5.), 10.);
+        assert_eq!(format(0.30000000000000004, 0.05), "0.30");
+        assert_eq!(format(1200., 1.), "1200");
+        assert_eq!(format(-0.001, 0.1), "0.0");
+    }
+}

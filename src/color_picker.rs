@@ -428,3 +428,65 @@ impl Render for ColorPicker {
             })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    use super::*;
+
+    #[test]
+    fn colors_survive_the_round_trip() {
+        for code in [
+            "#2F4FE0", "#000000", "#FFFFFF", "#808080", "#FF0000", "#0B7A75",
+        ] {
+            let color = from_hex(code).unwrap();
+            assert_eq!(to_hex(Hsv::from(color).into()), code);
+        }
+        assert_eq!(from_hex("24e"), from_hex("#2244EE"));
+        for text in ["", "#12", "#12345g", "1234567", "éé"] {
+            assert_eq!(from_hex(text), None, "{text}");
+        }
+    }
+
+    #[gpui::test]
+    fn gray_keeps_its_hue_and_wrong_codes_are_ignored(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (picker, cx) = cx.add_window_view(|window, cx| {
+            window.activate_window();
+            ColorPicker::new("Accent", rgb(0x0000ff), window, cx)
+        });
+        picker.update(cx, |picker, cx| {
+            let blue = picker.color;
+            picker.change(Hsv { value: 0., ..blue }, cx);
+            assert_eq!(to_hex(picker.color()), "#000000");
+            picker.change(
+                Hsv {
+                    value: 1.,
+                    ..picker.color
+                },
+                cx,
+            );
+            assert_eq!(to_hex(picker.color()), "#0000FF");
+        });
+        // The shades, the hues, and then the code.
+        cx.simulate_keystrokes("tab");
+        cx.simulate_event(gpui::KeyDownEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("tab left left tab tab");
+        cx.simulate_input("#zz");
+        let code =
+            |cx: &mut gpui::VisualTestContext| picker.read_with(cx, |p, _| to_hex(p.color()));
+        assert_eq!(code(cx), "#0505FF");
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input("0b7a75");
+        assert_eq!(code(cx), "#0B7A75");
+    }
+}

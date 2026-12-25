@@ -460,3 +460,95 @@ fn sideways_step(key: &str) -> Pixels {
     let step = Space::eights(8).px();
     if key == "left" { step } else { -step }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Entity, Modifiers, Render, TestAppContext, VisualTestContext, size};
+
+    use super::*;
+
+    #[derive(Default)]
+    struct TestView {
+        selected: Option<usize>,
+        sorted_by: Option<usize>,
+        drawn_rows: Rc<std::cell::RefCell<std::collections::BTreeSet<usize>>>,
+    }
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let drawn_rows = self.drawn_rows.clone();
+            drawn_rows.borrow_mut().clear();
+            let columns = [
+                TableColumn::new("Name"),
+                TableColumn::new("Class").optional(),
+                TableColumn::new("Attack").numeric(),
+            ];
+            Table::new(
+                "table",
+                "Invoices",
+                columns,
+                10_000,
+                move |row, column, _, _| {
+                    drawn_rows.borrow_mut().insert(row);
+                    div()
+                        .debug_selector(move || format!("{row} {column}"))
+                        .child(format!("{row}"))
+                },
+            )
+            .visible_rows(5)
+            .selected(self.selected)
+            .on_select(cx.processor(|this: &mut Self, row, _, cx| {
+                this.selected = Some(row);
+                cx.notify();
+            }))
+            .on_sort(cx.processor(|this: &mut Self, column, _, cx| {
+                this.sorted_by = Some(column);
+                cx.notify();
+            }))
+        }
+    }
+
+    fn open(cx: &mut TestAppContext) -> (Entity<TestView>, &mut VisualTestContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView::default()
+        });
+        cx.simulate_resize(size(px(800.), px(600.)));
+        (view, cx)
+    }
+
+    #[gpui::test]
+    fn draws_only_the_rows_in_view(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        cx.simulate_keystrokes("tab end");
+        cx.run_until_parked();
+        view.read_with(cx, |view, _| {
+            assert_eq!(view.selected, Some(9_999));
+            let rows = view.drawn_rows.borrow();
+            assert!(rows.contains(&9_999) && rows.len() < 20, "{rows:?}");
+        });
+        cx.simulate_keystrokes("pageup up");
+        assert_eq!(view.read_with(cx, |view, _| view.selected), Some(9_993));
+    }
+
+    #[gpui::test]
+    fn mouse_selects_and_sorts(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        cx.simulate_click(point(px(300.), px(40. + 40. * 2.5)), Modifiers::none());
+        assert_eq!(view.read_with(cx, |view, _| view.selected), Some(2));
+        cx.simulate_click(point(px(700.), px(20.)), Modifiers::none());
+        assert_eq!(view.read_with(cx, |view, _| view.sorted_by), Some(2));
+    }
+
+    #[gpui::test]
+    fn a_narrow_window_leaves_out_optional_columns(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx);
+        assert!(cx.debug_bounds("0 1").is_some());
+        cx.simulate_resize(size(px(400.), px(600.)));
+        assert!(cx.debug_bounds("0 1").is_none());
+        // A number ends at the right edge, beside the scrollbar.
+        let attack = cx.debug_bounds("0 2").unwrap();
+        assert_eq!(attack.right(), px(400. - 16. - 8.));
+    }
+}

@@ -23,3 +23,16 @@ pub(crate) fn search<'a>(query: &str, names: impl IntoIterator<Item = &'a str>) 
     matches.sort();
     matches.into_iter().map(|(_, index)| index).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn best_matches_come_first() {
+        let names = ["Reopen", "File: Open", "Close", "Open"];
+        assert_eq!(search(" open", names), [3, 1, 0]);
+        assert_eq!(search("", names), [0, 1, 2, 3]);
+        assert!(search("x", names).is_empty());
+    }
+}

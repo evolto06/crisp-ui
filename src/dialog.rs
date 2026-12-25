@@ -165,3 +165,152 @@ impl RenderOnce for Dialog {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{
+        Context, FocusHandle, Focusable, Modifiers, Render, TestAppContext, VisualTestContext,
+        point,
+    };
+
+    use super::*;
+    use crate::Button;
+
+    struct TestView {
+        outside: FocusHandle,
+        open: bool,
+        confirmed: usize,
+    }
+
+    impl Focusable for TestView {
+        fn focus_handle(&self, _: &App) -> FocusHandle {
+            self.outside.clone()
+        }
+    }
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let close = cx.processor(|this: &mut Self, _: (), _, cx| {
+                this.open = false;
+                cx.notify();
+            });
+            div()
+                .size_full()
+                .child(
+                    div()
+                        .id("outside")
+                        .track_focus(&self.outside)
+                        .child("Outside"),
+                )
+                .child(Button::new("other", "Other"))
+                .when(self.open, |view| {
+                    view.child(
+                        Dialog::new("dialog", "Sure?", move |window, cx| close((), window, cx))
+                            .child(div().debug_selector(|| "body".into()).child("Text"))
+                            .action(Button::new("cancel", "Cancel"))
+                            .action(
+                                div()
+                                    .debug_selector(|| "last action".into())
+                                    .child(Button::new("confirm", "Confirm").on_click(
+                                        cx.listener(|this, _, _, _| this.confirmed += 1),
+                                    )),
+                            ),
+                    )
+                })
+        }
+    }
+
+    fn open(cx: &mut TestAppContext) -> (gpui::Entity<TestView>, &mut VisualTestContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            window.activate_window();
+            TestView {
+                outside: cx.focus_handle().tab_stop(true),
+                open: false,
+                confirmed: 0,
+            }
+        });
+        cx.update(|window, cx| view.focus_handle(cx).focus(window, cx));
+        view.update(cx, |view, cx| {
+            view.open = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        (view, cx)
+    }
+
+    fn press(cx: &mut VisualTestContext, key: &'static str) {
+        let keystroke = gpui::Keystroke::parse(key).unwrap();
+        cx.simulate_event(gpui::KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        cx.simulate_event(gpui::KeyUpEvent { keystroke });
+    }
+
+    #[gpui::test]
+    fn tab_stays_inside(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        // Cancel, then Confirm, then around to Cancel and Confirm again.
+        for expected in [0, 1, 1, 2] {
+            cx.simulate_keystrokes("tab");
+            press(cx, "enter");
+            assert_eq!(view.read_with(cx, |view, _| view.confirmed), expected);
+        }
+        cx.simulate_keystrokes("shift-tab shift-tab");
+        press(cx, "enter");
+        assert_eq!(view.read_with(cx, |view, _| view.confirmed), 3);
+    }
+
+    #[gpui::test]
+    fn escape_closes_and_restores_the_focus(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        cx.simulate_keystrokes("tab escape");
+        cx.run_until_parked();
+        assert!(!view.read_with(cx, |view, _| view.open));
+        cx.update(|window, cx| assert!(view.focus_handle(cx).is_focused(window)));
+    }
+
+    #[gpui::test]
+    fn becomes_a_sheet_in_a_narrow_window(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx);
+        cx.simulate_resize(gpui::size(px(400.), px(600.)));
+        let button = cx.debug_bounds("last action").unwrap();
+        assert_eq!(button.bottom(), px(600. - 16.));
+        assert_eq!(button.right(), px(400. - 24.));
+    }
+
+    #[gpui::test]
+    fn only_a_click_beside_the_panel_closes(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let body = cx.debug_bounds("body").unwrap();
+        cx.simulate_click(body.center(), Modifiers::none());
+        assert!(view.read_with(cx, |view, _| view.open));
+        cx.simulate_click(point(px(5.), px(5.)), Modifiers::none());
+        assert!(!view.read_with(cx, |view, _| view.open));
+    }
+
+    struct FormView(gpui::Entity<crate::TextField>);
+
+    impl Render for FormView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(
+                Dialog::new("dialog", "New file", |_, _| ())
+                    .first_focus(self.0.focus_handle(cx))
+                    .child(self.0.clone()),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn the_first_field_can_have_the_focus(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            FormView(cx.new(|cx| crate::TextField::new("Name", window, cx)))
+        });
+        cx.run_until_parked();
+        cx.simulate_input("Plan");
+        view.read_with(cx, |view, cx| assert_eq!(view.0.read(cx).text(), "Plan"));
+    }
+}

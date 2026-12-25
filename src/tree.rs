@@ -321,3 +321,62 @@ impl RenderOnce for Tree {
             })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, point};
+
+    use super::*;
+
+    struct TestView(Option<SharedString>);
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let this = cx.entity();
+            let items = [
+                TreeItem::new("src", "src")
+                    .child(TreeItem::new("src/lib", "lib.rs"))
+                    .child(TreeItem::new("src/main", "main.rs")),
+                TreeItem::new("readme", "README.md"),
+            ];
+            Tree::new("tree", "Files", items)
+                .selected(self.0.clone())
+                .on_select(move |id, _, cx| {
+                    this.update(cx, |this, cx| {
+                        this.0 = Some(id.clone());
+                        cx.notify();
+                    })
+                })
+        }
+    }
+
+    #[gpui::test]
+    fn keys_and_clicks_go_through_the_open_rows(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView(None)
+        });
+        cx.simulate_keystrokes("tab");
+        for (keys, selected) in [
+            ("down", "src"),
+            // The files are inside a closed folder.
+            ("down", "readme"),
+            ("up right right", "src/lib"),
+            ("down down down", "readme"),
+            ("up left", "src"),
+            ("left down", "readme"),
+        ] {
+            cx.simulate_keystrokes(keys);
+            let actual = view.read_with(cx, |view, _| view.0.clone());
+            assert_eq!(actual.as_deref(), Some(selected), "{keys}");
+        }
+        let row = |index: f32| point(px(100.), px(20. + 44. * index));
+        cx.simulate_click(row(0.), Modifiers::none());
+        cx.simulate_click(row(2.), Modifiers::none());
+        assert_eq!(
+            view.read_with(cx, |view, _| view.0.clone()).as_deref(),
+            Some("src/main")
+        );
+    }
+}

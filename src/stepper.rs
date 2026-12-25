@@ -177,3 +177,43 @@ impl RenderOnce for Stepper {
         row
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Render, TestAppContext, size};
+
+    use super::*;
+
+    struct TestView(usize);
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let steps = ["One", "Two", "Three"];
+            div().child(
+                Stepper::new("stepper", "Setup", steps, self.0).on_select(cx.processor(
+                    |this: &mut Self, step, _, cx| {
+                        this.0 = step;
+                        cx.notify();
+                    },
+                )),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn only_finished_steps_can_be_chosen(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView(1)
+        });
+        cx.simulate_resize(size(px(800.), px(200.)));
+        let click = |x: f32, cx: &mut gpui::VisualTestContext| {
+            cx.simulate_click(gpui::point(px(x), px(20.)), gpui::Modifiers::none());
+        };
+        click(770., cx);
+        assert_eq!(view.read_with(cx, |view, _| view.0), 1);
+        click(20., cx);
+        assert_eq!(view.read_with(cx, |view, _| view.0), 0);
+    }
+}

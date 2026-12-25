@@ -124,3 +124,63 @@ impl RenderOnce for Checkbox {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext};
+
+    use super::*;
+    use crate::Switch;
+
+    #[derive(Default)]
+    struct TestView {
+        checked: bool,
+        switched: bool,
+        disabled: bool,
+    }
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .child(
+                    div().debug_selector(|| "checkbox".into()).child(
+                        Checkbox::new("checkbox", "Critical", self.checked)
+                            .disabled(self.disabled)
+                            .on_change(cx.processor(|this: &mut Self, checked, _, cx| {
+                                this.checked = checked;
+                                cx.notify();
+                            })),
+                    ),
+                )
+                .child(
+                    div().debug_selector(|| "switch".into()).child(
+                        Switch::new("switch", "Advantage", self.switched)
+                            .disabled(self.disabled)
+                            .on_change(cx.processor(|this: &mut Self, switched, _, cx| {
+                                this.switched = switched;
+                                cx.notify();
+                            })),
+                    ),
+                )
+        }
+    }
+
+    #[gpui::test]
+    fn click_toggles_both_ways_unless_disabled(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|_, _| TestView::default());
+        for (disabled, expected) in [(false, true), (true, true), (false, false)] {
+            view.update(cx, |view, cx| {
+                view.disabled = disabled;
+                cx.notify();
+            });
+            cx.run_until_parked();
+            for name in ["checkbox", "switch"] {
+                let bounds = cx.debug_bounds(name).unwrap();
+                cx.simulate_click(bounds.center(), Modifiers::none());
+            }
+            let values = view.read_with(cx, |view, _| (view.checked, view.switched));
+            assert_eq!(values, (expected, expected), "disabled: {disabled}");
+        }
+    }
+}

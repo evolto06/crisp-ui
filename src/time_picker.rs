@@ -300,3 +300,56 @@ impl Render for TimePicker {
         self.field.read(cx).frame(input, Theme::get(cx))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use jiff::civil::time;
+
+    use super::*;
+
+    #[test]
+    fn understands_the_usual_ways_to_write_a_time() {
+        for (text, hour, minute) in [
+            ("9", 9, 0),
+            ("930", 9, 30),
+            ("0930", 9, 30),
+            ("9:30 PM", 21, 30),
+            ("9:30p.m.", 21, 30),
+            ("21:05", 21, 5),
+            ("12am", 0, 0),
+            ("12 pm", 12, 0),
+        ] {
+            assert_eq!(parse(text), Some(time(hour, minute, 0, 0)), "{text}");
+        }
+        for text in ["", "25", "9:75", "13 pm", "0 am", "noon", "9 o'clock"] {
+            assert_eq!(parse(text), None, "{text}");
+        }
+        assert_eq!(format(time(21, 5, 0, 0), false), "9:05 PM");
+        assert_eq!(format(time(9, 5, 0, 0), true), "09:05");
+    }
+
+    #[gpui::test]
+    fn takes_typed_times_and_times_from_the_list(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (picker, cx) = cx.add_window_view(|window, cx| {
+            window.activate_window();
+            TimePicker::new("Start", Some(time(9, 30, 0, 0)), window, cx)
+        });
+        let read = |cx: &mut gpui::VisualTestContext| {
+            picker.read_with(cx, |picker, cx| {
+                (picker.value, picker.field.read(cx).text().to_string())
+            })
+        };
+        cx.simulate_keystrokes("tab");
+        cx.simulate_input("2:10p");
+        cx.simulate_keystrokes("enter");
+        assert_eq!(read(cx), (Some(time(14, 10, 0, 0)), "2:10 PM".into()));
+        // The list opens at 2:00, the closest one.
+        cx.simulate_keystrokes("down down enter");
+        assert_eq!(read(cx), (Some(time(14, 30, 0, 0)), "2:30 PM".into()));
+        cx.simulate_input("soon");
+        cx.simulate_keystrokes("enter");
+        assert_eq!(read(cx), (None, "soon".into()));
+    }
+}

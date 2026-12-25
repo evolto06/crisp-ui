@@ -373,3 +373,121 @@ impl RenderOnce for ContextMenu {
             })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, VisualTestContext, point, px};
+
+    use super::*;
+
+    #[derive(Default)]
+    struct TestView {
+        chosen: Vec<&'static str>,
+        button_clicks: usize,
+    }
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let item = |label: &'static str| {
+                let view = cx.entity();
+                MenuItem::new(label).on_click(move |_, cx| {
+                    view.update(cx, |view, _| view.chosen.push(label));
+                })
+            };
+            div()
+                .flex()
+                .items_start()
+                .child(
+                    Menu::new("menu", "Actions")
+                        .item(item("Copy").disabled(true))
+                        .item(item("Rename"))
+                        .item(item("Delete").starts_group().danger()),
+                )
+                .child(
+                    ContextMenu::new("context")
+                        .item(item("Open"))
+                        .item(item("Close"))
+                        .child(
+                            Button::new("inside", "Inside")
+                                .on_click(cx.listener(|view, _, _, _| view.button_clicks += 1)),
+                        ),
+                )
+        }
+    }
+
+    fn open(cx: &mut TestAppContext) -> (Entity<TestView>, &mut VisualTestContext) {
+        cx.update(crate::init);
+        cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView::default()
+        })
+    }
+
+    fn press(cx: &mut VisualTestContext, key: &'static str) {
+        let keystroke = gpui::Keystroke::parse(key).unwrap();
+        cx.simulate_event(KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        cx.simulate_event(gpui::KeyUpEvent { keystroke });
+    }
+
+    #[gpui::test]
+    fn keyboard_opens_moves_and_chooses(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        cx.simulate_keystrokes("tab");
+        press(cx, "enter");
+        press(cx, "enter");
+        assert_eq!(
+            view.read_with(cx, |view, _| view.chosen.clone()),
+            ["Rename"]
+        );
+        // The focus is still on the button, and the menu is closed.
+        press(cx, "down");
+        press(cx, "d");
+        press(cx, "space");
+        press(cx, "enter");
+        press(cx, "escape");
+        press(cx, "tab");
+        assert_eq!(
+            view.read_with(cx, |view, _| view.chosen.clone()),
+            ["Rename", "Delete"]
+        );
+    }
+
+    #[gpui::test]
+    fn mouse_chooses(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let button = point(px(20.), px(20.));
+        cx.simulate_click(button, Modifiers::none());
+        // A disabled item does nothing.
+        cx.simulate_click(point(px(40.), px(40. + 16. + 20.)), Modifiers::none());
+        cx.simulate_click(point(px(40.), px(40. + 16. + 60.)), Modifiers::none());
+        assert_eq!(
+            view.read_with(cx, |view, _| view.chosen.clone()),
+            ["Rename"]
+        );
+    }
+
+    #[gpui::test]
+    fn right_click_opens_a_context_menu(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        cx.simulate_keystrokes("tab tab");
+        let inside = point(px(160.), px(20.));
+        cx.simulate_mouse_down(inside, MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(inside, MouseButton::Right, Modifiers::none());
+        press(cx, "down");
+        press(cx, "enter");
+        assert_eq!(view.read_with(cx, |view, _| view.chosen.clone()), ["Close"]);
+        // The focus went back to the button.
+        press(cx, "enter");
+        assert_eq!(view.read_with(cx, |view, _| view.button_clicks), 1);
+        press(cx, "shift-f10");
+        press(cx, "enter");
+        assert_eq!(
+            view.read_with(cx, |view, _| view.chosen.clone()),
+            ["Close", "Open"]
+        );
+    }
+}

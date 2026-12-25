@@ -245,3 +245,59 @@ impl Render for Combobox {
         self.field.read(cx).frame(input, Theme::get(cx))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Modifiers, TestAppContext, VisualTestContext, point, px};
+
+    use super::*;
+
+    fn open(cx: &mut TestAppContext) -> (Entity<Combobox>, &mut VisualTestContext) {
+        cx.update(crate::init);
+        let options = ["Andrea Pendleton", "Penelope", "Gilbert", "Pen"];
+        let (combobox, cx) = cx.add_window_view(|window, cx| {
+            window.activate_window();
+            Combobox::new("Person", options, Some(2), window, cx)
+        });
+        cx.update(|window, cx| combobox.focus_handle(cx).focus(window, cx));
+        cx.run_until_parked();
+        (combobox, cx)
+    }
+
+    #[gpui::test]
+    fn typing_searches_and_enter_chooses(cx: &mut TestAppContext) {
+        let (combobox, cx) = open(cx);
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input("pen");
+        // Options that start with the text come first.
+        assert_eq!(
+            combobox.read_with(cx, |this, _| this.matches.clone()),
+            [1, 3, 0]
+        );
+        cx.simulate_keystrokes("down enter");
+        assert_eq!(combobox.read_with(cx, |this, _| this.selected), Some(3));
+        let text = |cx: &mut VisualTestContext| {
+            combobox.read_with(cx, |this, cx| this.field.read(cx).text().clone())
+        };
+        assert_eq!(text(cx), "Pen");
+
+        cx.simulate_input("zzz");
+        assert!(combobox.read_with(cx, |this, _| this.matches.is_empty()));
+        cx.simulate_keystrokes("enter");
+        cx.simulate_keystrokes("escape");
+        assert_eq!(text(cx), "Pen");
+        assert_eq!(combobox.read_with(cx, |this, _| this.selected), Some(3));
+    }
+
+    #[gpui::test]
+    fn a_click_opens_every_option(cx: &mut TestAppContext) {
+        let (combobox, cx) = open(cx);
+        let field = point(px(100.), px(24. + 8. + 20.));
+        cx.simulate_click(field, Modifiers::none());
+        assert_eq!(combobox.read_with(cx, |this, _| this.matches.len()), 4);
+        let second_option = field + point(px(0.), px(20. + 8. + 8. + 40. * 1.5));
+        cx.simulate_click(second_option, Modifiers::none());
+        assert_eq!(combobox.read_with(cx, |this, _| this.selected), Some(1));
+        assert!(!combobox.read_with(cx, |this, cx| this.popup.read(cx).is_open));
+    }
+}

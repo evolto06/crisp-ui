@@ -261,3 +261,77 @@ fn paint_scrollbar(
         }
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, VisualTestContext};
+
+    use super::*;
+    use crate::Button;
+
+    struct TestView;
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .size_full()
+                .child(
+                    ScrollArea::new("scroll").children((0..20usize).map(|index| {
+                        div()
+                            .h(px(100.))
+                            .debug_selector(move || format!("row {index}"))
+                            .child(Button::new(index, "Button"))
+                    })),
+                )
+        }
+    }
+
+    fn open(cx: &mut TestAppContext) -> &mut VisualTestContext {
+        cx.update(crate::init);
+        let (_, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView
+        });
+        cx.simulate_resize(size(px(400.), px(500.)));
+        cx.run_until_parked();
+        cx
+    }
+
+    fn top_of(cx: &mut VisualTestContext, row: &'static str) -> Pixels {
+        cx.debug_bounds(row).unwrap().top()
+    }
+
+    #[gpui::test]
+    fn tab_scrolls_to_the_focused_control(cx: &mut TestAppContext) {
+        let cx = open(cx);
+        for _ in 0..4 {
+            cx.simulate_keystrokes("tab");
+        }
+        assert_eq!(top_of(cx, "row 0"), px(0.));
+        for _ in 0..8 {
+            cx.simulate_keystrokes("tab");
+        }
+        let top = top_of(cx, "row 11");
+        assert!(top > px(0.) && top < px(464.), "{top:?}");
+        for _ in 0..11 {
+            cx.simulate_keystrokes("shift-tab");
+        }
+        assert_eq!(top_of(cx, "row 0"), px(0.));
+    }
+
+    #[gpui::test]
+    fn dragging_the_thumb_scrolls(cx: &mut TestAppContext) {
+        let cx = open(cx);
+        let x = px(394.);
+        cx.simulate_mouse_down(point(x, px(10.)), MouseButton::Left, Modifiers::none());
+        // The mouse may leave the scrollbar during a drag.
+        let below = point(px(100.), px(900.));
+        cx.simulate_mouse_move(below, MouseButton::Left, Modifiers::none());
+        assert_eq!(top_of(cx, "row 19"), px(400.));
+        cx.simulate_mouse_up(below, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_move(point(x, px(10.)), None, Modifiers::none());
+        assert_eq!(top_of(cx, "row 19"), px(400.));
+    }
+}

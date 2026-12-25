@@ -184,3 +184,91 @@ fn on_key_down(
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, VisualTestContext, point, px};
+
+    use super::*;
+
+    const OPTIONS: [&str; 5] = ["Silver", "Amber", "Lilac", "Azure", "Black"];
+
+    struct TestView {
+        selected: usize,
+    }
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().flex().items_start().child(
+                div().w(px(300.)).debug_selector(|| "select".into()).child(
+                    Select::new("class", "Class", OPTIONS, self.selected).on_change(cx.processor(
+                        |this: &mut Self, index, _, cx| {
+                            this.selected = index;
+                            cx.notify();
+                        },
+                    )),
+                ),
+            )
+        }
+    }
+
+    fn open_view(cx: &mut TestAppContext) -> (Entity<TestView>, &mut VisualTestContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView { selected: 0 }
+        });
+        cx.run_until_parked();
+        (view, cx)
+    }
+
+    fn press(cx: &mut VisualTestContext, keys: &[&'static str]) {
+        for key in keys {
+            let keystroke = gpui::Keystroke::parse(key).unwrap();
+            cx.simulate_event(KeyDownEvent {
+                keystroke: keystroke.clone(),
+                is_held: false,
+                prefer_character_input: false,
+            });
+            cx.simulate_event(gpui::KeyUpEvent { keystroke });
+        }
+    }
+
+    #[gpui::test]
+    fn chooses_with_the_keyboard(cx: &mut TestAppContext) {
+        let (view, cx) = open_view(cx);
+        cx.simulate_keystrokes("tab");
+        let cases: [(&[&str], usize); 6] = [
+            (&["down", "down", "enter"], 1),
+            (&["enter", "end", "space"], 4),
+            // Letters go through every match, from the highlighted option on.
+            (&["down", "a", "enter"], 1),
+            (&["down", "a", "enter"], 3),
+            (&["down", "home", "escape"], 3),
+            (&["up", "up", "enter"], 2),
+        ];
+        for (keys, expected) in cases {
+            press(cx, keys);
+            let selected = view.read_with(cx, |view, _| view.selected);
+            assert_eq!(selected, expected, "{keys:?}");
+        }
+    }
+
+    #[gpui::test]
+    fn chooses_with_the_mouse(cx: &mut TestAppContext) {
+        let (view, cx) = open_view(cx);
+        let bounds = cx.debug_bounds("select").unwrap();
+        let field = point(bounds.center().x, bounds.bottom() - px(10.));
+        let third_option = field + point(px(0.), px(10. + 8. + 8. + 40. * 2.5));
+
+        // Opening and closing with the field leaves nothing to click.
+        cx.simulate_click(field, Modifiers::none());
+        cx.simulate_click(field, Modifiers::none());
+        cx.simulate_click(third_option, Modifiers::none());
+        assert_eq!(view.read_with(cx, |view, _| view.selected), 0);
+
+        cx.simulate_click(field, Modifiers::none());
+        cx.simulate_click(third_option, Modifiers::none());
+        assert_eq!(view.read_with(cx, |view, _| view.selected), 2);
+    }
+}

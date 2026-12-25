@@ -176,3 +176,28 @@ impl RenderOnce for Pagination {
             )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_lists_leave_out_pages_away_from_the_current_one() {
+        let text = |page, count| {
+            slots(page, count)
+                .into_iter()
+                .map(|slot| slot.map_or("…".into(), |page| (page + 1).to_string()))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(text(0, 0), "");
+        assert_eq!(text(3, 7), "1 2 3 4 5 6 7");
+        assert_eq!(text(0, 20), "1 2 3 4 5 … 20");
+        assert_eq!(text(3, 20), "1 2 3 4 5 … 20");
+        assert_eq!(text(4, 20), "1 … 4 5 6 … 20");
+        assert_eq!(text(15, 20), "1 … 15 16 17 … 20");
+        assert_eq!(text(16, 20), "1 … 16 17 18 19 20");
+        assert_eq!(text(19, 20), "1 … 16 17 18 19 20");
+        assert_eq!(text(7, 8), "1 … 4 5 6 7 8");
+    }
+}

@@ -758,3 +758,45 @@ impl RenderOnce for LineChart {
         frame(chart, true, ticks, marks, window, cx)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn axes_have_round_numbers() {
+        assert_eq!(ticks(0., 87.), [0., 25., 50., 75., 100.]);
+        assert_eq!(ticks(0., 100.), [0., 25., 50., 75., 100.]);
+        assert_eq!(ticks(-30., 45.), [-40., -20., 0., 20., 40., 60.]);
+        assert_eq!(ticks(0., 0.), [0., 1.]);
+        assert_eq!(ticks(7., 7.), [0., 2., 4., 6., 8.]);
+        assert_eq!(ticks(f64::INFINITY, f64::NEG_INFINITY), [0., 1.]);
+        let small = ticks(0., 0.3);
+        assert_eq!(
+            (small.len(), small[small.len() - 1]),
+            (4, 0.30000000000000004)
+        );
+    }
+
+    #[test]
+    fn numbers_are_short() {
+        for (value, text) in [
+            (0., "0"),
+            (2.5, "2.5"),
+            (950., "950"),
+            (1_284., "1,284"),
+            (-1_284., "-1,284"),
+            (12_900., "12.9K"),
+            (20_000., "20K"),
+            (999_990., "1M"),
+            (4_200_000., "4.2M"),
+        ] {
+            assert_eq!(compact(value), text);
+        }
+    }
+
+    #[test]
+    fn stacked_values_start_where_the_last_one_ends() {
+        assert_eq!(stack([2., f64::NAN, 3.]), [(0., 2.), (2., 2.), (2., 5.)]);
+    }
+}

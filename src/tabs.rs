@@ -188,3 +188,39 @@ impl RenderOnce for Tabs {
             )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, point};
+
+    use super::*;
+
+    struct TestView(usize);
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let names = ["Details", "Recent changes", "Files"];
+            Tabs::new("tabs", "Person", names, self.0).on_change(cx.processor(
+                |this: &mut Self, index, _, cx| {
+                    this.0 = index;
+                    cx.notify();
+                },
+            ))
+        }
+    }
+
+    #[gpui::test]
+    fn keys_and_clicks_change_the_tab(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView(0)
+        });
+        cx.simulate_keystrokes("tab left");
+        assert_eq!(view.read_with(cx, |view, _| view.0), 2);
+        cx.simulate_keystrokes("home right");
+        assert_eq!(view.read_with(cx, |view, _| view.0), 1);
+        cx.simulate_click(point(px(20.), px(20.)), Modifiers::none());
+        assert_eq!(view.read_with(cx, |view, _| view.0), 0);
+    }
+}

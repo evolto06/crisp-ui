@@ -485,3 +485,85 @@ fn weekday_name(day: Weekday) -> &'static str {
         Weekday::Sunday => "Sun",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Modifiers, Render, TestAppContext, VisualTestContext, point};
+    use jiff::civil::date;
+
+    use super::*;
+
+    #[test]
+    fn keys_move_through_the_dates() {
+        let step = |view: View, key, from| {
+            view.step(key, from, Limits::default(), Weekday::Monday)
+                .unwrap()
+        };
+        // A Friday.
+        let day = date(2026, 12, 25);
+        assert_eq!(step(View::Days, "down", day), date(2027, 1, 1));
+        assert_eq!(step(View::Days, "home", day), date(2026, 12, 21));
+        assert_eq!(step(View::Days, "end", day), date(2026, 12, 27));
+        assert_eq!(
+            step(View::Days, "pagedown", date(2026, 1, 31)),
+            date(2026, 2, 28)
+        );
+        assert_eq!(step(View::Months, "up", day), date(2026, 9, 25));
+        assert_eq!(step(View::Years, "pageup", day), date(2014, 12, 25));
+        let limits = Limits {
+            max: Some(day),
+            min: None,
+        };
+        assert_eq!(
+            View::Days.step("right", day, limits, Weekday::Monday),
+            Some(day)
+        );
+    }
+
+    #[test]
+    fn years_are_shown_in_the_same_groups() {
+        for year in [2016, 2020, 2027] {
+            let (first, last) = View::Years.range(date(year, 5, 5));
+            assert_eq!((first.year(), last.year()), (2016, 2027));
+        }
+    }
+
+    struct TestView(Option<Date>);
+
+    impl Render for TestView {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().child(
+                Calendar::new("calendar", self.0)
+                    .min(date(2026, 12, 3))
+                    .on_change(cx.processor(|this: &mut Self, date, _, cx| {
+                        this.0 = Some(date);
+                        cx.notify();
+                    })),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn chooses_a_day_in_another_month(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (view, cx) = cx.add_window_view(|window, _| {
+            window.activate_window();
+            TestView(Some(date(2026, 12, 25)))
+        });
+        let value = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.0.unwrap());
+        // December starts on a Tuesday, in the second column.
+        let day = |column: f32, row: f32| {
+            point(px(40. * column + 20.), px(40. + 8. + 24. + 40. * row + 20.))
+        };
+        cx.simulate_click(day(2., 0.), Modifiers::none());
+        assert_eq!(value(cx), date(2026, 12, 25), "before the first day");
+        cx.simulate_click(day(3., 0.), Modifiers::none());
+        assert_eq!(value(cx), date(2026, 12, 3));
+
+        // To the months, and then to June of the next year.
+        cx.simulate_click(point(px(140.), px(20.)), Modifiers::none());
+        cx.simulate_click(point(px(260.), px(20.)), Modifiers::none());
+        cx.simulate_keystrokes("tab up up enter right enter");
+        assert_eq!(value(cx), date(2027, 6, 4));
+    }
+}
