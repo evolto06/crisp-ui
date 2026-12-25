@@ -298,6 +298,8 @@ impl Render for Dashboard {
             .child(Split::new(
                 Card::new().title("Income").child(
                     LineChart::new("income", "Income", labels.clone())
+                        // As high as the card beside it.
+                        .height(px(240.))
                         .series(
                             format!("This {}", period.name.to_lowercase()),
                             period.income.iter().copied(),
