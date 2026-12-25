@@ -65,7 +65,12 @@ impl RenderOnce for TitleBar {
             .flex_none()
             .items_center()
             .w_full()
-            .h(Space::eights(6))
+            .h(if self.children.is_empty() {
+                Space::eights(6)
+            } else {
+                // 8 pixels above and below a button.
+                Space::eights(7)
+            })
             .border_b(theme.border_width)
             .border_color(theme.border)
             .bg(theme.surface)
