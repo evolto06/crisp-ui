@@ -175,14 +175,16 @@ fn window_button(
         .active(move |style| style.bg(pressed))
         .occlude()
         .window_control_area(area)
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        // Windows does this by itself.
+        // Windows does this by itself, but only if nothing here handles the press.
         .when(!cfg!(target_os = "windows"), |button| {
-            button.on_click(move |_, window, _| match id {
-                "minimize" => window.minimize_window(),
-                "maximize" => window.zoom_window(),
-                _ => window.remove_window(),
-            })
+            button
+                // The press must not drag the window.
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(move |_, window, _| match id {
+                    "minimize" => window.minimize_window(),
+                    "maximize" => window.zoom_window(),
+                    _ => window.remove_window(),
+                })
         })
         .child(match id {
             "minimize" => Icon::Minus.into_any_element(),
