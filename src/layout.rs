@@ -222,40 +222,35 @@ impl RenderOnce for Split {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Bounds, Context, Render, TestAppContext, VisualTestContext, size};
+    use gpui::{Bounds, TestAppContext, VisualTestContext};
 
     use super::*;
+    use crate::testing::{resize, show};
 
-    struct TestView;
-
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn open(cx: &mut TestAppContext) -> &mut VisualTestContext {
+        let (_, cx) = show(cx, (), |_, _| {
             let item = |name: &'static str| div().h(px(10.)).debug_selector(move || name.into());
+            let columns = ["first", "second", "third"].map(item);
             div()
                 .w_full()
                 .child(Split::new(item("main"), item("aside")))
-                .child(
-                    Columns::new(px(200.))
-                        .child(item("first"))
-                        .child(item("second"))
-                        .child(item("third")),
-                )
-        }
+                .child(Columns::new(px(200.)).children(columns))
+        });
+        cx
     }
 
-    fn bounds_at(
+    fn bounds_at<const N: usize>(
         cx: &mut VisualTestContext,
         width: f32,
-        names: [&'static str; 3],
-    ) -> [Bounds<Pixels>; 3] {
-        cx.simulate_resize(size(px(width), px(600.)));
-        cx.run_until_parked();
+        names: [&'static str; N],
+    ) -> [Bounds<Pixels>; N] {
+        resize(cx, width, 600.);
         names.map(|name| cx.debug_bounds(name).unwrap())
     }
 
     #[gpui::test]
     fn columns_fit_as_many_as_the_width_allows(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| TestView);
+        let cx = open(cx);
         let names = ["first", "second", "third"];
 
         let [first, second, third] = bounds_at(cx, 800., names);
@@ -272,14 +267,12 @@ mod tests {
 
     #[gpui::test]
     fn split_stacks_when_narrow(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| TestView);
-        let names = ["main", "aside", "first"];
-
-        let [main, aside, _] = bounds_at(cx, 1000., names);
+        let cx = open(cx);
+        let [main, aside] = bounds_at(cx, 1000., ["main", "aside"]);
         assert_eq!(main.top(), aside.top());
         assert!((aside.size.width - px(304.)).abs() < px(2.));
 
-        let [main, aside, _] = bounds_at(cx, 500., names);
+        let [main, aside] = bounds_at(cx, 500., ["main", "aside"]);
         assert!(main.bottom() < aside.top());
         assert_eq!((main.size.width, aside.size.width), (px(500.), px(500.)));
     }

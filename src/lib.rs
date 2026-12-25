@@ -56,6 +56,8 @@ mod switch;
 mod table;
 mod tabs;
 mod tag;
+#[cfg(test)]
+mod testing;
 mod text_field;
 mod text_layout;
 mod theme;

@@ -233,11 +233,11 @@ mod tests {
     use gpui::TestAppContext;
 
     use super::*;
+    use crate::testing::open;
 
     #[gpui::test]
     fn follows_and_changes_the_theme(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (editor, cx) = cx.add_window_view(ThemeEditor::new);
+        let (editor, cx) = open(cx, ThemeEditor::new);
         // The application changes the theme.
         cx.update(|_, cx| {
             Theme::new(preset(1), Mode::Dark)

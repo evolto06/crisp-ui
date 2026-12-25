@@ -79,12 +79,13 @@ impl From<Space> for Length {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Entity, Render, TestAppContext, Window, div, prelude::*, size};
+    use gpui::{Context, Entity, Render, TestAppContext, Window, div, prelude::*};
 
     use super::*;
     use crate::{
         Button, Card, Checkbox, Corners, Mode, Palette, SegmentedControl, Select, Switch,
         TextField, Theme, Toolbar,
+        testing::{open, resize},
     };
 
     #[test]
@@ -102,18 +103,27 @@ mod tests {
         }
     }
 
-    struct TestView(Entity<TextField>);
+    struct Components(Entity<TextField>);
 
-    impl Render for TestView {
+    impl Render for Components {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let theme = Theme::get(cx);
-            let item = |name: &'static str, child: gpui::AnyElement| {
-                div()
-                    .flex()
-                    .debug_selector(move || name.into())
-                    .child(child)
-            };
             let button = |id: &'static str| Button::new(id, "Save");
+            let select = Select::new("select", "Color", ["Silver"], 0);
+            let checkbox = Checkbox::new("checkbox", "Critical", true);
+            let switch = Switch::new("switch", "Advantage", true);
+            let segments = SegmentedControl::new("segments", "Mode", ["Light", "Dark"], 0);
+            let toolbar = Toolbar::new("toolbar", "Tools").child(button("c"));
+            let components = [
+                ("button", button("a").into_any_element()),
+                ("field", self.0.clone().into_any_element()),
+                ("select", select.into_any_element()),
+                ("checkbox", checkbox.into_any_element()),
+                ("switch", switch.into_any_element()),
+                ("segments", segments.into_any_element()),
+                ("card", Card::new().child(button("b")).into_any_element()),
+                ("toolbar", toolbar.into_any_element()),
+            ];
             div()
                 .size_full()
                 .flex()
@@ -121,45 +131,21 @@ mod tests {
                 .items_start()
                 .text_size(theme.body.size)
                 .line_height(theme.body.line_height)
-                .child(item("button", button("a").into_any_element()))
-                .child(item("field", self.0.clone().into_any_element()))
-                .child(item(
-                    "select",
-                    Select::new("select", "Color", ["Silver"], 0).into_any_element(),
-                ))
-                .child(item(
-                    "checkbox",
-                    Checkbox::new("checkbox", "Critical", true).into_any_element(),
-                ))
-                .child(item(
-                    "switch",
-                    Switch::new("switch", "Advantage", true).into_any_element(),
-                ))
-                .child(item(
-                    "segments",
-                    SegmentedControl::new("segments", "Mode", ["Light", "Dark"], 0)
-                        .into_any_element(),
-                ))
-                .child(item(
-                    "card",
-                    Card::new().child(button("b")).into_any_element(),
-                ))
-                .child(item(
-                    "toolbar",
-                    Toolbar::new("toolbar", "Tools")
-                        .child(button("c"))
-                        .into_any_element(),
-                ))
+                .children(components.map(|(name, component)| {
+                    div()
+                        .flex()
+                        .debug_selector(move || name.into())
+                        .child(component)
+                }))
         }
     }
 
     #[gpui::test]
     fn components_are_as_high_as_the_grid_says(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|window, cx| {
-            TestView(cx.new(|cx| TextField::new("Attack", window, cx).with_hint("Percent")))
+        let (_, cx) = open(cx, |window, cx| {
+            Components(cx.new(|cx| TextField::new("Attack", window, cx).with_hint("Percent")))
         });
-        cx.simulate_resize(size(px(1000.), px(1000.)));
+        resize(cx, 1000., 1000.);
         for corners in [Corners::Soft, Corners::Round, Corners::Sharp] {
             let theme = Theme::new(Palette::default(), Mode::Light).with_corners(corners);
             let card_padding: f32 = theme.padding.card.px().into();

@@ -263,48 +263,34 @@ impl RenderOnce for Slider {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Modifiers, Render, TestAppContext, point, px};
+    use gpui::{Modifiers, TestAppContext, point, px};
 
     use super::*;
-
-    struct TestView(f64);
-
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            div().w(px(116.)).child(
-                Slider::new("slider", "Attack buff", self.0, 0.0..=100.)
-                    .step(5.)
-                    .on_change(cx.processor(|this: &mut Self, value, _, cx| {
-                        this.0 = value;
-                        cx.notify();
-                    })),
-            )
-        }
-    }
+    use crate::testing::{keep, show, state};
 
     #[gpui::test]
     fn drags_and_steps(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, _| {
-            window.activate_window();
-            TestView(50.)
+        let (view, cx) = show(cx, 50., |&value, cx| {
+            div().w(px(116.)).child(
+                Slider::new("slider", "Volume", value, 0.0..=100.)
+                    .step(5.)
+                    .on_change(keep(cx, |value, new| *value = new)),
+            )
         });
         // The track is 100 pixels wide and starts at 8.
-        let at = |x: f32| point(px(8. + x), px(24. + 20.));
-        cx.simulate_mouse_down(at(21.), MouseButton::Left, Modifiers::none());
-        assert_eq!(view.read_with(cx, |view, _| view.0), 20.);
-        let far_below = point(px(8. + 78.), px(400.));
-        cx.simulate_mouse_move(far_below, MouseButton::Left, Modifiers::none());
-        assert_eq!(view.read_with(cx, |view, _| view.0), 80.);
-        cx.simulate_mouse_up(far_below, MouseButton::Left, Modifiers::none());
-        cx.simulate_mouse_move(at(0.), None, Modifiers::none());
-        assert_eq!(view.read_with(cx, |view, _| view.0), 80.);
+        let at = |x: f32, y: f32| point(px(8. + x), px(y));
+        let none = Modifiers::none();
+        cx.simulate_mouse_down(at(21., 44.), MouseButton::Left, none);
+        assert_eq!(state(&view, cx), 20.);
+        cx.simulate_mouse_move(at(78., 400.), MouseButton::Left, none);
+        assert_eq!(state(&view, cx), 80.);
+        cx.simulate_mouse_up(at(78., 400.), MouseButton::Left, none);
+        cx.simulate_mouse_move(at(0., 44.), None, none);
+        assert_eq!(state(&view, cx), 80.);
 
-        cx.simulate_keystrokes("right");
-        assert_eq!(view.read_with(cx, |view, _| view.0), 85.);
-        cx.simulate_keystrokes("pageup right");
-        assert_eq!(view.read_with(cx, |view, _| view.0), 100.);
-        cx.simulate_keystrokes("home");
-        assert_eq!(view.read_with(cx, |view, _| view.0), 0.);
+        for (keys, expected) in [("right", 85.), ("pageup right", 100.), ("home", 0.)] {
+            cx.simulate_keystrokes(keys);
+            assert_eq!(state(&view, cx), expected, "{keys}");
+        }
     }
 }

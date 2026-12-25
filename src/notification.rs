@@ -275,23 +275,14 @@ fn card(id: usize, notification: Notification, theme: &Theme) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Render, TestAppContext};
+    use gpui::TestAppContext;
 
     use super::*;
-    use crate::Page;
-
-    struct TestView;
-
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            Page::new()
-        }
-    }
+    use crate::{Page, testing::show};
 
     #[gpui::test]
     fn messages_go_away_but_errors_and_actions_stay(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| TestView);
+        let (_, cx) = show(cx, (), |_, _| Page::new());
         let titles = |cx: &mut gpui::VisualTestContext| -> Vec<SharedString> {
             cx.update(|_, cx| {
                 cx.default_global::<Notifications>()

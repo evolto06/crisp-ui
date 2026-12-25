@@ -147,15 +147,18 @@ mod tests {
 
     #[test]
     fn only_corners_away_from_the_edge_are_rounded() {
-        let mut sheet = rounded_except(div(), px(24.), &[Edge::Left, Edge::Right, Edge::Bottom]);
-        let corners = &sheet.style().corner_radii;
-        assert_eq!(corners.top_left, Some(px(0.).into()));
-
-        let mut sheet = rounded_except(div(), px(24.), &[Edge::Bottom]);
-        let corners = &sheet.style().corner_radii;
-        assert_eq!(corners.top_left, Some(px(24.).into()));
-        assert_eq!(corners.top_right, Some(px(24.).into()));
-        assert_eq!(corners.bottom_left, Some(px(0.).into()));
-        assert_eq!(corners.bottom_right, Some(px(0.).into()));
+        for (edges, top, bottom) in [
+            (&[Edge::Left, Edge::Right, Edge::Bottom][..], 0., 0.),
+            (&[Edge::Bottom], 24., 0.),
+        ] {
+            let mut sheet = rounded_except(div(), px(24.), edges);
+            let corners = &sheet.style().corner_radii;
+            let [top, bottom] = [top, bottom].map(|radius| Some(px(radius).into()));
+            assert_eq!((corners.top_left, corners.top_right), (top, top));
+            assert_eq!(
+                (corners.bottom_left, corners.bottom_right),
+                (bottom, bottom)
+            );
+        }
     }
 }

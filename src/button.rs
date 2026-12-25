@@ -287,82 +287,58 @@ impl RenderOnce for Button {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Modifiers, Render, TestAppContext, VisualTestContext, px};
+    use gpui::{TestAppContext, VisualTestContext, px};
 
     use super::*;
+    use crate::testing::{TestView, change, click_on, press, show, state};
 
-    struct TestView {
+    #[derive(Clone, Copy)]
+    struct State {
         label: &'static str,
         disabled: bool,
         loading: bool,
         clicks: usize,
     }
 
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            div().flex().items_start().child(
-                div().debug_selector(|| "button".into()).child(
-                    Button::new("button", self.label)
-                        .loading(self.loading)
-                        .disabled(self.disabled)
-                        .on_click(cx.listener(|this, _, _, _| this.clicks += 1)),
-                ),
-            )
-        }
-    }
-
     fn open(
         cx: &mut TestAppContext,
         disabled: bool,
-    ) -> (gpui::Entity<TestView>, &mut VisualTestContext) {
-        cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, _| {
-            window.activate_window();
-            TestView {
-                label: "Add",
-                disabled,
-                loading: false,
-                clicks: 0,
-            }
-        });
-        cx.run_until_parked();
-        (view, cx)
-    }
-
-    fn click_button(cx: &mut VisualTestContext) {
-        let bounds = cx.debug_bounds("button").unwrap();
-        cx.simulate_click(bounds.center(), Modifiers::none());
-    }
-
-    #[gpui::test]
-    fn mouse_click_calls_handler(cx: &mut TestAppContext) {
-        let (view, cx) = open(cx, false);
-        click_button(cx);
-        assert_eq!(view.read_with(cx, |view, _| view.clicks), 1);
+    ) -> (gpui::Entity<TestView<State>>, &mut VisualTestContext) {
+        let state = State {
+            label: "Add",
+            disabled,
+            loading: false,
+            clicks: 0,
+        };
+        show(cx, state, |state, cx| {
+            let button = Button::new("button", state.label)
+                .loading(state.loading)
+                .disabled(state.disabled)
+                .on_click(cx.listener(|this, _, _, _| this.state.clicks += 1));
+            div()
+                .flex()
+                .items_start()
+                .child(div().debug_selector(|| "button".into()).child(button))
+        })
     }
 
     #[gpui::test]
-    fn tab_then_enter_or_space_calls_handler(cx: &mut TestAppContext) {
+    fn keys_and_mouse_call_the_handler(cx: &mut TestAppContext) {
         let (view, cx) = open(cx, false);
-        cx.simulate_keystrokes("tab");
-        for (key, clicks) in [("enter", 1), ("space", 2)] {
-            let keystroke = gpui::Keystroke::parse(key).unwrap();
-            cx.simulate_event(gpui::KeyDownEvent {
-                keystroke: keystroke.clone(),
-                is_held: false,
-                prefer_character_input: false,
-            });
-            cx.simulate_event(gpui::KeyUpEvent { keystroke });
-            assert_eq!(view.read_with(cx, |view, _| view.clicks), clicks, "{key}");
+        for (keys, clicks) in [("tab enter", 1), ("space", 2)] {
+            press(cx, keys);
+            assert_eq!(state(&view, cx).clicks, clicks, "{keys}");
         }
+        click_on(cx, "button");
+        assert_eq!(state(&view, cx).clicks, 3);
     }
 
     #[gpui::test]
     fn disabled_button_ignores_clicks_and_tab(cx: &mut TestAppContext) {
         let (view, cx) = open(cx, true);
-        click_button(cx);
+        click_on(cx, "button");
         cx.simulate_keystrokes("tab");
-        assert_eq!(view.read_with(cx, |view, _| view.clicks), 0);
+        assert_eq!(state(&view, cx).clicks, 0);
         cx.update(|window, cx| assert!(window.focused(cx).is_none()));
     }
 
@@ -371,14 +347,10 @@ mod tests {
         let (view, cx) = open(cx, false);
         cx.simulate_keystrokes("tab");
         let before = cx.debug_bounds("button").unwrap();
-        view.update(cx, |view, cx| {
-            view.loading = true;
-            cx.notify();
-        });
-        cx.run_until_parked();
+        change(&view, cx, |state| state.loading = true);
         assert_eq!(cx.debug_bounds("button").unwrap(), before);
-        click_button(cx);
-        assert_eq!(view.read_with(cx, |view, _| view.clicks), 0);
+        click_on(cx, "button");
+        assert_eq!(state(&view, cx).clicks, 0);
         cx.update(|window, cx| assert!(window.focused(cx).is_some()));
     }
 
@@ -388,22 +360,20 @@ mod tests {
         // One line of text and its padding make exactly one target.
         assert_eq!(cx.debug_bounds("button").unwrap().size.height, px(40.));
 
-        for (font_size, is_square) in [(4., true), (28., false)] {
-            view.update(cx, |view, cx| {
-                view.label = "i";
+        change(&view, cx, |state| state.label = "i");
+        let mut size_at = |font_size| {
+            cx.update(|_, cx| {
                 let mut theme = Theme::get(cx).clone();
                 theme.button.font_size = px(font_size);
                 theme.apply(cx);
             });
             cx.run_until_parked();
-            let size = cx.debug_bounds("button").unwrap().size;
-            if is_square {
-                assert_eq!((size.width, size.height), (px(40.), px(40.)));
-            } else {
-                // A line of 42 fits in 48, and the padding of 21 snaps to 24.
-                assert_eq!(size.height, px(24. + 48. + 24.));
-                assert!(size.width > px(48. + 48.), "{size:?}");
-            }
-        }
+            cx.debug_bounds("button").unwrap().size
+        };
+        assert_eq!(size_at(4.), gpui::size(px(40.), px(40.)));
+        // A line of 42 fits in 48, and the padding of 21 snaps to 24.
+        let large = size_at(28.);
+        assert_eq!(large.height, px(24. + 48. + 24.));
+        assert!(large.width > px(48. + 48.), "{large:?}");
     }
 }

@@ -83,43 +83,15 @@ mod tests {
     use gpui::{Modifiers, TestAppContext, VisualTestContext};
 
     use super::*;
-    use crate::{Button, Dialog};
+    use crate::{
+        Button, Dialog,
+        testing::{click, keep, show},
+    };
 
-    struct TestView {
-        is_open: bool,
-    }
-
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            let set_open = |is_open| {
-                cx.processor(move |this: &mut Self, _: (), _, cx| {
-                    this.is_open = is_open;
-                    cx.notify();
-                })
-            };
-            let (open, close) = (set_open(true), set_open(false));
-            div()
-                .size_full()
-                .child(
-                    Button::new("open", "Open")
-                        .tooltip("outside")
-                        .on_click(move |_, window, cx| open((), window, cx)),
-                )
-                .when(self.is_open, |view| {
-                    view.child(
-                        Dialog::new("dialog", "Sure?", move |window, cx| close((), window, cx))
-                            .action(
-                                div()
-                                    .debug_selector(|| "action".into())
-                                    .child(Button::new("yes", "Yes").tooltip("inside")),
-                            ),
-                    )
-                })
-        }
-    }
-
+    /// Moves the mouse, and waits long enough for a tooltip.
     fn hover(position: gpui::Point<Pixels>, cx: &mut VisualTestContext) {
         cx.simulate_mouse_move(position, None, Modifiers::none());
+        wait(cx);
     }
 
     fn wait(cx: &mut VisualTestContext) {
@@ -129,30 +101,36 @@ mod tests {
 
     #[gpui::test]
     fn a_dialog_hides_only_the_tooltips_below_it(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|window, _| {
-            window.activate_window();
-            TestView { is_open: false }
+        let (_, cx) = show(cx, false, |&is_open, cx| {
+            let open = keep(cx, |is_open, _: ()| *is_open = true);
+            let close = keep(cx, |is_open, _: ()| *is_open = false);
+            let button = Button::new("open", "Open")
+                .tooltip("outside")
+                .on_click(move |_, window, cx| open((), window, cx));
+            let action = Button::new("yes", "Yes").tooltip("inside");
+            div().size_full().child(button).when(is_open, |view| {
+                view.child(
+                    Dialog::new("dialog", "Sure?", move |window, cx| close((), window, cx))
+                        .action(div().debug_selector(|| "action".into()).child(action)),
+                )
+            })
         });
         let button = point(px(20.), px(20.));
         hover(button, cx);
-        wait(cx);
         assert!(cx.debug_bounds("tooltip outside").is_some());
 
         // Both for a tooltip that shows already, and for one that is due.
         for is_due in [false, true] {
             if is_due {
                 hover(point(px(700.), px(500.)), cx);
-                wait(cx);
-                hover(button, cx);
+                cx.simulate_mouse_move(button, None, Modifiers::none());
             }
-            cx.simulate_click(button, Modifiers::none());
+            click(cx, 20., 20.);
             wait(cx);
             let action = cx.debug_bounds("action").expect("the dialog is open");
             assert!(cx.debug_bounds("tooltip outside").is_none());
 
             hover(action.center(), cx);
-            wait(cx);
             assert!(cx.debug_bounds("tooltip inside").is_some());
             cx.simulate_keystrokes("escape");
             wait(cx);
@@ -161,7 +139,6 @@ mod tests {
 
         // The next tooltip shows again.
         hover(button, cx);
-        wait(cx);
         assert!(cx.debug_bounds("tooltip outside").is_some());
     }
 }

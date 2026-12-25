@@ -162,56 +162,28 @@ fn space_beside_label() -> impl IntoElement {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Modifiers, Render, TestAppContext, point};
+    use gpui::TestAppContext;
 
     use super::*;
-
-    struct TestView {
-        selected: usize,
-    }
-
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            let view = cx.entity();
-            div().flex().items_start().child(
-                div().debug_selector(|| "control".into()).child(
-                    SegmentedControl::new("card", "Card", ["One", "Two", "Three"], self.selected)
-                        .on_change(move |index, _, cx| {
-                            view.update(cx, |view, cx| {
-                                view.selected = index;
-                                cx.notify();
-                            });
-                        }),
-                ),
-            )
-        }
-    }
+    use crate::testing::{click, keep, show, state};
 
     #[gpui::test]
-    fn click_selects_an_option(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, _| TestView { selected: 0 });
-        let bounds = cx.debug_bounds("control").unwrap();
-        let last = point(bounds.right() - px(20.), bounds.center().y);
-        cx.simulate_click(last, Modifiers::none());
-        assert_eq!(view.read_with(cx, |view, _| view.selected), 2);
-    }
-
-    #[gpui::test]
-    fn arrow_keys_move_and_wrap_the_selection(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, _| {
-            window.activate_window();
-            TestView { selected: 0 }
+    fn clicks_and_arrow_keys_select_an_option(cx: &mut TestAppContext) {
+        let (view, cx) = show(cx, 0, |&selected, cx| {
+            let control = SegmentedControl::new("card", "Card", ["One", "Two", "Three"], selected)
+                .on_change(keep(cx, |selected, index| *selected = index));
+            div()
+                .flex()
+                .items_start()
+                .child(div().debug_selector(|| "control".into()).child(control))
         });
         cx.simulate_keystrokes("tab");
         for (key, expected) in [("right", 1), ("left", 0), ("left", 2), ("right", 0)] {
             cx.simulate_keystrokes(key);
-            assert_eq!(
-                view.read_with(cx, |view, _| view.selected),
-                expected,
-                "{key}"
-            );
+            assert_eq!(state(&view, cx), expected, "{key}");
         }
+        let right = cx.debug_bounds("control").unwrap().right();
+        click(cx, f32::from(right) - 20., 20.);
+        assert_eq!(state(&view, cx), 2);
     }
 }

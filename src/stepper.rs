@@ -180,40 +180,23 @@ impl RenderOnce for Stepper {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Render, TestAppContext, size};
+    use gpui::TestAppContext;
 
     use super::*;
-
-    struct TestView(usize);
-
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            let steps = ["One", "Two", "Three"];
-            div().child(
-                Stepper::new("stepper", "Setup", steps, self.0).on_select(cx.processor(
-                    |this: &mut Self, step, _, cx| {
-                        this.0 = step;
-                        cx.notify();
-                    },
-                )),
-            )
-        }
-    }
+    use crate::testing::{click, keep, resize, show, state};
 
     #[gpui::test]
     fn only_finished_steps_can_be_chosen(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, _| {
-            window.activate_window();
-            TestView(1)
+        let (view, cx) = show(cx, 1, |&step, cx| {
+            div().child(
+                Stepper::new("stepper", "Setup", ["One", "Two", "Three"], step)
+                    .on_select(keep(cx, |step, new| *step = new)),
+            )
         });
-        cx.simulate_resize(size(px(800.), px(200.)));
-        let click = |x: f32, cx: &mut gpui::VisualTestContext| {
-            cx.simulate_click(gpui::point(px(x), px(20.)), gpui::Modifiers::none());
-        };
-        click(770., cx);
-        assert_eq!(view.read_with(cx, |view, _| view.0), 1);
-        click(20., cx);
-        assert_eq!(view.read_with(cx, |view, _| view.0), 0);
+        resize(cx, 800., 200.);
+        for (x, expected) in [(770., 1), (20., 0)] {
+            click(cx, x, 20.);
+            assert_eq!(state(&view, cx), expected);
+        }
     }
 }

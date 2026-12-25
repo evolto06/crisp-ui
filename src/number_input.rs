@@ -190,30 +190,26 @@ mod tests {
     use gpui::TestAppContext;
 
     use super::*;
+    use crate::testing::{focus, open};
 
     #[gpui::test]
     fn keys_and_typing_change_the_number(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (input, cx) = cx.add_window_view(|window, cx| {
-            window.activate_window();
+        let (input, cx) = open(cx, |window, cx| {
             NumberInput::new("Buff", 0.5, 0.0..=2., window, cx).with_step(0.1, cx)
         });
-        cx.update(|window, cx| input.focus_handle(cx).focus(window, cx));
-        let value = |cx: &mut gpui::VisualTestContext| input.read_with(cx, |input, _| input.value);
-
-        cx.simulate_keystrokes("up up");
-        assert_eq!(value(cx), Some(0.7));
-        cx.simulate_keystrokes("pageup pageup");
-        assert_eq!(value(cx), Some(2.));
-        cx.simulate_keystrokes("ctrl-a");
-        cx.simulate_input("1.25");
-        assert_eq!(value(cx), Some(1.25));
-        cx.simulate_input("x");
-        assert_eq!(value(cx), None);
-        cx.simulate_keystrokes("ctrl-a");
-        cx.simulate_input("3");
-        assert_eq!(value(cx), None);
-        cx.simulate_keystrokes("down");
-        assert_eq!(value(cx), Some(0.));
+        focus(&input, cx);
+        for (keys, text, expected) in [
+            ("up up", "", Some(0.7)),
+            ("pageup pageup", "", Some(2.)),
+            ("ctrl-a", "1.25", Some(1.25)),
+            ("end", "x", None),
+            ("ctrl-a", "3", None),
+            ("down", "", Some(0.)),
+        ] {
+            cx.simulate_keystrokes(keys);
+            cx.simulate_input(text);
+            let value = input.read_with(cx, |input, _| input.value);
+            assert_eq!(value, expected, "{keys} {text}");
+        }
     }
 }

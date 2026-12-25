@@ -272,97 +272,62 @@ pub(crate) fn swatch(color: Hsla, theme: &Theme) -> impl IntoElement + use<> {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Entity, Modifiers, Render, TestAppContext, VisualTestContext};
+    use gpui::{Entity, TestAppContext, VisualTestContext};
 
     use super::*;
-    use crate::Checkbox;
+    use crate::{
+        Checkbox,
+        testing::{TestView, click, click_on, keep, press, show, state},
+    };
 
-    #[derive(Default)]
-    struct TestView {
-        first: bool,
-        second: bool,
-        other: usize,
-    }
+    /// The two checkboxes in the panel, and the clicks on the button beside it.
+    type State = (bool, bool, usize);
 
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn open(cx: &mut TestAppContext) -> (Entity<TestView<State>>, &mut VisualTestContext) {
+        let (view, cx) = show(cx, State::default(), |&(first, second, _), cx| {
+            let first = Checkbox::new("first", "First", first)
+                .on_change(keep(cx, |state: &mut State, checked| state.0 = checked));
+            let second = Checkbox::new("second", "Second", second)
+                .on_change(keep(cx, |state: &mut State, checked| state.1 = checked));
+            let other = Button::new("other", "Other")
+                .on_click(cx.listener(|this, _, _, _| this.state.2 += 1));
             div()
                 .size_full()
                 .flex()
                 .items_start()
                 .child(
                     Popover::new("filters", "Filters")
-                        .child(
-                            Checkbox::new("first", "First", self.first).on_change(cx.processor(
-                                |this: &mut Self, checked, _, cx| {
-                                    this.first = checked;
-                                    cx.notify();
-                                },
-                            )),
-                        )
-                        .child(Checkbox::new("second", "Second", self.second).on_change(
-                            cx.processor(|this: &mut Self, checked, _, cx| {
-                                this.second = checked;
-                                cx.notify();
-                            }),
-                        )),
+                        .child(first)
+                        .child(second),
                 )
-                .child(div().debug_selector(|| "other".into()).child(
-                    Button::new("other", "Other").on_click(cx.listener(|this, _, _, _| {
-                        this.other += 1;
-                    })),
-                ))
-        }
-    }
-
-    fn open(cx: &mut TestAppContext) -> (Entity<TestView>, &mut VisualTestContext) {
-        cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, _| {
-            window.activate_window();
-            TestView::default()
+                .child(div().debug_selector(|| "other".into()).child(other))
         });
-        cx.simulate_click(point(px(20.), px(20.)), Modifiers::none());
-        cx.run_until_parked();
+        click(cx, 20., 20.);
         (view, cx)
-    }
-
-    fn press(cx: &mut VisualTestContext, key: &'static str) {
-        let keystroke = gpui::Keystroke::parse(key).unwrap();
-        cx.simulate_event(gpui::KeyDownEvent {
-            keystroke: keystroke.clone(),
-            is_held: false,
-            prefer_character_input: false,
-        });
-        cx.simulate_event(gpui::KeyUpEvent { keystroke });
     }
 
     #[gpui::test]
     fn tab_stays_inside_and_escape_goes_back_to_the_button(cx: &mut TestAppContext) {
         let (view, cx) = open(cx);
-        cx.simulate_keystrokes("tab tab");
-        press(cx, "space");
-        assert!(view.read_with(cx, |view, _| view.second && !view.first));
-        cx.simulate_keystrokes("tab");
-        press(cx, "space");
-        assert!(view.read_with(cx, |view, _| view.first));
-        cx.simulate_keystrokes("escape tab");
-        press(cx, "enter");
-        assert_eq!(view.read_with(cx, |view, _| view.other), 1);
+        for (keys, expected) in [
+            ("tab tab space", (false, true, 0)),
+            ("tab space", (true, true, 0)),
+            ("escape tab enter", (true, true, 1)),
+        ] {
+            press(cx, keys);
+            assert_eq!(state(&view, cx), expected, "{keys}");
+        }
     }
 
     #[gpui::test]
     fn a_click_outside_closes_it(cx: &mut TestAppContext) {
         let (view, cx) = open(cx);
-        let other = cx.debug_bounds("other").unwrap().center();
-        cx.simulate_click(other, Modifiers::none());
-        assert_eq!(view.read_with(cx, |view, _| view.other), 1);
+        click_on(cx, "other");
+        assert_eq!(state(&view, cx), (false, false, 1));
         // Tab from the clicked button goes around to the first one, because
         // the panel is gone.
-        cx.simulate_keystrokes("tab");
-        press(cx, "space");
-        cx.run_until_parked();
-        cx.simulate_keystrokes("tab");
-        press(cx, "space");
-        assert!(view.read_with(cx, |view, _| view.first));
+        press(cx, "tab space");
+        press(cx, "tab space");
+        assert_eq!(state(&view, cx), (true, false, 1));
     }
 }

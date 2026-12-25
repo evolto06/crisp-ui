@@ -168,14 +168,14 @@ impl RenderOnce for Accordion {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Modifiers, Render, TestAppContext, point};
+    use gpui::{TestAppContext, VisualTestContext};
 
     use super::*;
+    use crate::testing::{click, show};
 
-    struct TestView;
-
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    #[gpui::test]
+    fn opening_one_section_closes_the_other(cx: &mut TestAppContext) {
+        let (_, cx) = show(cx, (), |_, _| {
             let item = |title: &'static str| {
                 AccordionItem::new(title).child(div().debug_selector(move || title.into()))
             };
@@ -183,20 +183,15 @@ mod tests {
                 .single()
                 .item(item("first").initially_open(true))
                 .item(item("second"))
-        }
-    }
-
-    #[gpui::test]
-    fn opening_one_section_closes_the_other(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| TestView);
-        assert!(cx.debug_bounds("first").is_some());
-        assert!(cx.debug_bounds("second").is_none());
+        });
+        let is_open = |cx: &mut VisualTestContext| {
+            ["first", "second"].map(|name| cx.debug_bounds(name).is_some())
+        };
+        assert_eq!(is_open(cx), [true, false]);
         // The first section is 4 + 40 + 4 + 16 + 4 high.
-        cx.simulate_click(point(px(20.), px(68. + 24.)), Modifiers::none());
-        assert!(cx.debug_bounds("first").is_none());
-        assert!(cx.debug_bounds("second").is_some());
-        cx.simulate_click(point(px(20.), px(48. + 24.)), Modifiers::none());
-        assert!(cx.debug_bounds("second").is_none());
+        click(cx, 20., 68. + 24.);
+        assert_eq!(is_open(cx), [false, true]);
+        click(cx, 20., 48. + 24.);
+        assert_eq!(is_open(cx), [false, false]);
     }
 }

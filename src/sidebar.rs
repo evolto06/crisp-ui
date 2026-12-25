@@ -307,50 +307,34 @@ impl RenderOnce for Navigation {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Modifiers, Render, TestAppContext, point, size};
+    use gpui::TestAppContext;
 
     use super::*;
-
-    struct TestView(usize);
-
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            Sidebar::new("sidebar", "App", self.0)
-                .item("First", None)
-                .item("Second", None)
-                .item("Third", None)
-                .on_change(cx.processor(|this: &mut Self, index, _, cx| {
-                    this.0 = index;
-                    cx.notify();
-                }))
-                .child(div().debug_selector(|| "content".into()).child("Content"))
-        }
-    }
+    use crate::testing::{click, keep, resize, show, state};
 
     #[gpui::test]
     fn moves_behind_a_button_in_a_narrow_window(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, _| {
-            window.activate_window();
-            TestView(0)
+        let (view, cx) = show(cx, 0, |&selected, cx| {
+            Sidebar::new("sidebar", "App", selected)
+                .item("First", None)
+                .item("Second", None)
+                .item("Third", None)
+                .on_change(keep(cx, |selected, index| *selected = index))
+                .child(div().debug_selector(|| "content".into()).child("Content"))
         });
-        cx.simulate_resize(size(px(1000.), px(600.)));
-        let left = |cx: &mut gpui::VisualTestContext| cx.debug_bounds("content").unwrap().left();
-        assert_eq!(left(cx), WIDTH);
+        resize(cx, 1000., 600.);
+        assert_eq!(cx.debug_bounds("content").unwrap().left(), WIDTH);
         cx.simulate_keystrokes("tab down");
-        assert_eq!(view.read_with(cx, |view, _| view.0), 1);
+        assert_eq!(state(&view, cx), 1);
 
-        cx.simulate_resize(size(px(400.), px(600.)));
-        assert_eq!(left(cx), px(0.));
-        cx.simulate_click(point(px(28.), px(28.)), Modifiers::none());
-        cx.run_until_parked();
+        resize(cx, 400., 600.);
+        assert_eq!(cx.debug_bounds("content").unwrap().left(), px(0.));
+        click(cx, 28., 28.);
         // The title is 48 high, then 8 of padding and two items with a gap.
-        let third = point(px(100.), px(48. + 8. + 44. * 2. + 20.));
-        cx.simulate_click(third, Modifiers::none());
-        assert_eq!(view.read_with(cx, |view, _| view.0), 2);
-        // The list is gone, so the same click doesn't reach the first item.
-        cx.run_until_parked();
-        cx.simulate_click(point(px(100.), px(76.)), Modifiers::none());
-        assert_eq!(view.read_with(cx, |view, _| view.0), 2);
+        click(cx, 100., 48. + 8. + 44. * 2. + 20.);
+        assert_eq!(state(&view, cx), 2);
+        // The list is gone, so a click there doesn't reach the first item.
+        click(cx, 100., 76.);
+        assert_eq!(state(&view, cx), 2);
     }
 }

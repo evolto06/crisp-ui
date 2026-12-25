@@ -434,6 +434,7 @@ mod tests {
     use gpui::TestAppContext;
 
     use super::*;
+    use crate::testing::{open, press};
 
     #[test]
     fn colors_survive_the_round_trip() {
@@ -451,42 +452,24 @@ mod tests {
 
     #[gpui::test]
     fn gray_keeps_its_hue_and_wrong_codes_are_ignored(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (picker, cx) = cx.add_window_view(|window, cx| {
-            window.activate_window();
+        let (picker, cx) = open(cx, |window, cx| {
             ColorPicker::new("Accent", rgb(0x0000ff), window, cx)
         });
         picker.update(cx, |picker, cx| {
-            let blue = picker.color;
-            picker.change(Hsv { value: 0., ..blue }, cx);
-            assert_eq!(to_hex(picker.color()), "#000000");
-            picker.change(
-                Hsv {
-                    value: 1.,
-                    ..picker.color
-                },
-                cx,
-            );
-            assert_eq!(to_hex(picker.color()), "#0000FF");
+            for (value, code) in [(0., "#000000"), (1., "#0000FF")] {
+                let color = picker.color;
+                picker.change(Hsv { value, ..color }, cx);
+                assert_eq!(to_hex(picker.color()), code);
+            }
         });
         // The shades, the hues, and then the code.
-        cx.simulate_keystrokes("tab");
-        cx.simulate_event(gpui::KeyDownEvent {
-            keystroke: gpui::Keystroke::parse("enter").unwrap(),
-            is_held: false,
-            prefer_character_input: false,
-        });
-        cx.simulate_event(gpui::KeyUpEvent {
-            keystroke: gpui::Keystroke::parse("enter").unwrap(),
-        });
-        cx.run_until_parked();
+        press(cx, "tab enter");
         cx.simulate_keystrokes("tab left left tab tab");
-        cx.simulate_input("#zz");
-        let code =
-            |cx: &mut gpui::VisualTestContext| picker.read_with(cx, |p, _| to_hex(p.color()));
-        assert_eq!(code(cx), "#0505FF");
-        cx.simulate_keystrokes("ctrl-a");
-        cx.simulate_input("0b7a75");
-        assert_eq!(code(cx), "#0B7A75");
+        for (code, expected) in [("#zz", "#0505FF"), ("0b7a75", "#0B7A75")] {
+            cx.simulate_input(code);
+            let actual = picker.read_with(cx, |picker, _| to_hex(picker.color()));
+            assert_eq!(actual, expected, "{code}");
+            cx.simulate_keystrokes("ctrl-a");
+        }
     }
 }

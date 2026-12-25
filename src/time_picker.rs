@@ -307,6 +307,7 @@ mod tests {
     use jiff::civil::time;
 
     use super::*;
+    use crate::testing::open;
 
     #[test]
     fn understands_the_usual_ways_to_write_a_time() {
@@ -331,25 +332,22 @@ mod tests {
 
     #[gpui::test]
     fn takes_typed_times_and_times_from_the_list(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (picker, cx) = cx.add_window_view(|window, cx| {
-            window.activate_window();
+        let (picker, cx) = open(cx, |window, cx| {
             TimePicker::new("Start", Some(time(9, 30, 0, 0)), window, cx)
         });
-        let read = |cx: &mut gpui::VisualTestContext| {
-            picker.read_with(cx, |picker, cx| {
-                (picker.value, picker.field.read(cx).text().to_string())
-            })
-        };
         cx.simulate_keystrokes("tab");
-        cx.simulate_input("2:10p");
-        cx.simulate_keystrokes("enter");
-        assert_eq!(read(cx), (Some(time(14, 10, 0, 0)), "2:10 PM".into()));
-        // The list opens at 2:00, the closest one.
-        cx.simulate_keystrokes("down down enter");
-        assert_eq!(read(cx), (Some(time(14, 30, 0, 0)), "2:30 PM".into()));
-        cx.simulate_input("soon");
-        cx.simulate_keystrokes("enter");
-        assert_eq!(read(cx), (None, "soon".into()));
+        for (input, keys, value, text) in [
+            ("2:10p", "enter", Some(time(14, 10, 0, 0)), "2:10 PM"),
+            // The list opens at 2:00, the closest one.
+            ("", "down down enter", Some(time(14, 30, 0, 0)), "2:30 PM"),
+            ("soon", "enter", None, "soon"),
+        ] {
+            cx.simulate_input(input);
+            cx.simulate_keystrokes(keys);
+            picker.read_with(cx, |picker, cx| {
+                assert_eq!(picker.value, value);
+                assert_eq!(picker.field.read(cx).text(), text);
+            });
+        }
     }
 }

@@ -324,14 +324,14 @@ impl RenderOnce for Tree {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Modifiers, Render, TestAppContext, point};
+    use gpui::TestAppContext;
 
     use super::*;
+    use crate::testing::{click, show, state};
 
-    struct TestView(Option<SharedString>);
-
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    #[gpui::test]
+    fn keys_and_clicks_go_through_the_open_rows(cx: &mut TestAppContext) {
+        let (view, cx) = show(cx, SharedString::default(), |selected, cx| {
             let this = cx.entity();
             let items = [
                 TreeItem::new("src", "src")
@@ -340,22 +340,13 @@ mod tests {
                 TreeItem::new("readme", "README.md"),
             ];
             Tree::new("tree", "Files", items)
-                .selected(self.0.clone())
+                .selected(Some(selected.clone()))
                 .on_select(move |id, _, cx| {
                     this.update(cx, |this, cx| {
-                        this.0 = Some(id.clone());
+                        this.state = id.clone();
                         cx.notify();
                     })
                 })
-        }
-    }
-
-    #[gpui::test]
-    fn keys_and_clicks_go_through_the_open_rows(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, _| {
-            window.activate_window();
-            TestView(None)
         });
         cx.simulate_keystrokes("tab");
         for (keys, selected) in [
@@ -368,15 +359,11 @@ mod tests {
             ("left down", "readme"),
         ] {
             cx.simulate_keystrokes(keys);
-            let actual = view.read_with(cx, |view, _| view.0.clone());
-            assert_eq!(actual.as_deref(), Some(selected), "{keys}");
+            assert_eq!(state(&view, cx), selected, "{keys}");
         }
-        let row = |index: f32| point(px(100.), px(20. + 44. * index));
-        cx.simulate_click(row(0.), Modifiers::none());
-        cx.simulate_click(row(2.), Modifiers::none());
-        assert_eq!(
-            view.read_with(cx, |view, _| view.0.clone()).as_deref(),
-            Some("src/main")
-        );
+        for row in [0., 2.] {
+            click(cx, 100., 20. + 44. * row);
+        }
+        assert_eq!(state(&view, cx), "src/main");
     }
 }

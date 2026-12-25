@@ -90,53 +90,30 @@ impl RenderOnce for DatePicker {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Context, Modifiers, Render, TestAppContext, div, point, px};
+    use gpui::{TestAppContext, div};
     use jiff::civil::date;
 
     use super::*;
-
-    struct TestView(Option<Date>);
-
-    impl Render for TestView {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            div()
-                .size_full()
-                .child(
-                    DatePicker::new("date", "Start", self.0).on_change(cx.processor(
-                        |this: &mut Self, date, _, cx| {
-                            this.0 = Some(date);
-                            cx.notify();
-                        },
-                    )),
-                )
-        }
-    }
+    use crate::testing::{click, keep, show, state};
 
     #[gpui::test]
     fn choosing_a_day_closes_the_calendar(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, _| {
-            window.activate_window();
-            TestView(Some(date(2026, 12, 25)))
+        let (view, cx) = show(cx, date(2026, 12, 25), |&day, cx| {
+            div().size_full().child(
+                DatePicker::new("date", "Start", Some(day))
+                    .on_change(keep(cx, |day, new| *day = new)),
+            )
         });
         // Below the label.
-        let field = point(px(40.), px(24. + 8. + 20.));
-        cx.simulate_click(field, Modifiers::none());
-        cx.run_until_parked();
+        click(cx, 40., 24. + 8. + 20.);
         // The panel is 8 below the field, and starts with 16 of padding.
-        let first_day = px(24. + 8. + 40. + 8. + 16. + 40. + 8. + 24. + 20.);
-        let tuesday = point(px(16. + 40. + 20.), first_day);
-        cx.simulate_click(tuesday, Modifiers::none());
-        cx.run_until_parked();
-        assert_eq!(
-            view.read_with(cx, |view, _| view.0),
-            Some(date(2026, 12, 1))
-        );
-        // The calendar is gone, so this doesn't choose another day.
-        cx.simulate_click(tuesday + point(px(40.), px(0.)), Modifiers::none());
-        assert_eq!(
-            view.read_with(cx, |view, _| view.0),
-            Some(date(2026, 12, 1))
-        );
+        let first_week = 24. + 8. + 40. + 8. + 16. + 40. + 8. + 24. + 20.;
+        let tuesday = 16. + 40. + 20.;
+        // The calendar is gone after the first day, so the second click
+        // doesn't choose another one.
+        for x in [tuesday, tuesday + 40.] {
+            click(cx, x, first_week);
+            assert_eq!(state(&view, cx), date(2026, 12, 1));
+        }
     }
 }
