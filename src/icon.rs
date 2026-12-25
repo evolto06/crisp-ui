@@ -304,11 +304,16 @@ impl Icon {
                 vec![(0.8, 0.88), (0.8, 0.36)],
             ],
             Icon::Palette => vec![
-                ring(),
-                dot(0.32, 0.46),
-                dot(0.5, 0.29),
-                dot(0.68, 0.46),
-                arc(0.5, 0.92, 0.22, 0.55, 0.4),
+                {
+                    // A circle with a bite out of its lower right.
+                    let mut board = arc(0.5, 0.5, 0.42, 0.25, 0.75);
+                    board.extend([(0.88, 0.62), (0.78, 0.66), (0.66, 0.66), (0.59, 0.73)]);
+                    board.extend([(0.61, 0.83), (0.58, 0.9), (0.5, 0.92), (0.43, 0.914)]);
+                    board
+                },
+                dot(0.31, 0.56),
+                dot(0.38, 0.33),
+                dot(0.63, 0.33),
             ],
             Icon::Svg(_) => Vec::new(),
         }
