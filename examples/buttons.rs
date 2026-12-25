@@ -3,14 +3,14 @@
 // Without this, Windows opens a console next to the window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[path = "common/mod.rs"]
+mod common;
+
 use crisp_ui::{
     Button, ButtonShape, ButtonVariant, Card, Columns, Mode, Page, Palette, SegmentedControl,
     Space, Theme, Toolbar,
 };
-use gpui::{
-    AnyElement, App, Bounds, Context, FontWeight, TitlebarOptions, Window, WindowBounds,
-    WindowOptions, div, prelude::*, px, size,
-};
+use gpui::{AnyElement, Context, FontWeight, Window, div, prelude::*, px};
 
 const VARIANTS: [(&str, ButtonVariant); 4] = [
     ("Primary", ButtonVariant::Primary),
@@ -53,7 +53,7 @@ impl Render for Buttons {
                         "mode",
                         "Appearance",
                         ["Light", "Dark"],
-                        (mode == Mode::Dark) as usize,
+                        usize::from(mode == Mode::Dark),
                     )
                     .on_change(|index, _, cx| {
                         let mode = if index == 1 { Mode::Dark } else { Mode::Light };
@@ -100,30 +100,7 @@ fn row(label: &'static str, items: impl IntoIterator<Item = AnyElement>) -> impl
 }
 
 fn main() {
-    gpui_platform::application().run(|cx: &mut App| {
-        crisp_ui::init(cx);
-
-        let bounds = Bounds::centered(None, size(px(960.), px(640.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(320.), px(400.))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Buttons".into()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
-            |_, cx| cx.new(|_| Buttons { is_saving: false }),
-        )
-        .detach_and_log_err(cx);
-
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-        cx.activate(true);
+    common::run_window("Buttons", 960., 640., |_, cx| {
+        cx.new(|_| Buttons { is_saving: false })
     });
 }

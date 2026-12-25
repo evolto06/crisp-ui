@@ -5,15 +5,15 @@
 // Without this, Windows opens a console next to the window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[path = "common/mod.rs"]
+mod common;
+
 use crisp_ui::{
     Alert, Avatar, Button, ButtonVariant, Card, ColorPicker, ColorPickerEvent, Columns, Corners,
     Dialog, Icon, Mode, Notification, Page, Palette, Progress, RadioGroup, SegmentedControl,
     Select, Sidebar, Space, Switch, TextField, TextFieldEvent, Theme, Tone,
 };
-use gpui::{
-    AnyElement, App, Bounds, Context, Entity, TitlebarOptions, Window, WindowBounds, WindowOptions,
-    div, prelude::*, px, size,
-};
+use gpui::{AnyElement, App, Context, Entity, Window, div, prelude::*, px};
 
 const PAGES: [(&str, Icon); 4] = [
     ("Profile", Icon::User),
@@ -93,7 +93,7 @@ impl Settings {
                 email.set_error(
                     Some("Enter an email with an @, like name@site.com".into()),
                     cx,
-                )
+                );
             });
             return;
         }
@@ -294,7 +294,7 @@ impl Settings {
                                     .on_click(|_, window, cx| {
                                         Notification::new(Tone::Success, "Trash emptied")
                                             .description("You have 4 GB more space.")
-                                            .show(window, cx)
+                                            .show(window, cx);
                                     }),
                             ),
                         ),
@@ -303,13 +303,13 @@ impl Settings {
         ]
     }
 
-    fn delete_dialog(&self, cx: &mut Context<Self>) -> Dialog {
+    fn delete_dialog(cx: &mut Context<Self>) -> Dialog {
         let this = cx.entity();
         let close = move |_: &mut Window, cx: &mut App| {
             this.update(cx, |this, cx| {
                 this.is_deleting = false;
                 cx.notify();
-            })
+            });
         };
         Dialog::new("delete-dialog", "Delete your account?", close.clone())
             .child("This deletes 12 projects and 214 files. You can't undo it.")
@@ -364,35 +364,13 @@ impl Render for Settings {
                 Page::new()
                     .max_width(px(720.))
                     .children(page)
-                    .when(self.is_deleting, |page| page.child(self.delete_dialog(cx))),
+                    .when(self.is_deleting, |page| page.child(Self::delete_dialog(cx))),
             )
     }
 }
 
 fn main() {
-    gpui_platform::application().run(|cx: &mut App| {
-        crisp_ui::init(cx);
-        let bounds = Bounds::centered(None, size(px(960.), px(720.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(320.), px(400.))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Settings".into()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
-            |window, cx| cx.new(|cx| Settings::new(window, cx)),
-        )
-        .detach_and_log_err(cx);
-
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-        cx.activate(true);
+    common::run_window("Settings", 960., 720., |window, cx| {
+        cx.new(|cx| Settings::new(window, cx))
     });
 }

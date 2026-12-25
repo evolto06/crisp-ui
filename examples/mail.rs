@@ -5,14 +5,17 @@
 // Without this, Windows opens a console next to the window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[path = "common/mod.rs"]
+mod common;
+
 use crisp_ui::{
     Avatar, Breakpoint, Button, ButtonVariant, Dialog, EmptyState, Icon, List, ListItem, Mode,
     Notification, Page, ScrollArea, Select, Space, SplitPanels, Tag, TextField, TextFieldEvent,
     Theme, TitleBar, Tone,
 };
 use gpui::{
-    AnyElement, App, Bounds, Context, Entity, Focusable, FontWeight, KeyBinding, SharedString,
-    Window, WindowBounds, WindowOptions, actions, div, prelude::*, px, size,
+    AnyElement, App, Context, Entity, Focusable, FontWeight, KeyBinding, SharedString, Window,
+    WindowOptions, actions, div, prelude::*, px, size,
 };
 
 actions!(mail, [NewMessage]);
@@ -137,7 +140,7 @@ impl Mail {
                 let written = handle.update(cx, |_, window, cx| {
                     this.update(cx, |this, cx| {
                         if this.draft.is_none() {
-                            this.write("".into(), "".into(), window, cx)
+                            this.write("".into(), "".into(), window, cx);
                         }
                     })
                 });
@@ -188,7 +191,7 @@ impl Mail {
                     this.folder = previous;
                     this.open = Some(index);
                     cx.notify();
-                })
+                });
             })
             .show(window, cx);
     }
@@ -216,7 +219,7 @@ impl Mail {
                             this.open = Some(index);
                             this.messages[index].is_new = false;
                             cx.notify();
-                        })
+                        });
                     });
                 if message.is_new {
                     item.trailing(Tag::new("New").tone(Tone::Accent))
@@ -333,7 +336,7 @@ impl Mail {
                         move |this, _, window, cx| {
                             let message = &this.messages[index];
                             let subject = format!("Re: {}", message.subject).into();
-                            this.write(message.sender.into(), subject, window, cx)
+                            this.write(message.sender.into(), subject, window, cx);
                         },
                     )))
                     .child(move_button("archive", "Archive", Icon::Archive, ARCHIVE))
@@ -378,13 +381,13 @@ impl Mail {
             .into_any_element()
     }
 
-    fn draft_dialog(&self, draft: &Draft, cx: &mut Context<Self>) -> Dialog {
+    fn draft_dialog(draft: &Draft, cx: &mut Context<Self>) -> Dialog {
         let this = cx.entity();
         let close = move |_: &mut Window, cx: &mut App| {
             this.update(cx, |this, cx| {
                 this.draft = None;
                 cx.notify();
-            })
+            });
         };
         // A reply already has a name.
         let first = if draft.to.read(cx).text().is_empty() {
@@ -416,7 +419,7 @@ impl Mail {
                         let Some(draft) = &this.draft else { return };
                         if draft.to.read(cx).text().trim().is_empty() {
                             draft.to.update(cx, |to, cx| {
-                                to.set_error(Some("Enter who gets the message".into()), cx)
+                                to.set_error(Some("Enter who gets the message".into()), cx);
                             });
                             return;
                         }
@@ -460,7 +463,7 @@ impl Render for Mail {
                     .icon(Icon::Edit)
                     .variant(ButtonVariant::Primary)
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.write("".into(), "".into(), window, cx)
+                        this.write("".into(), "".into(), window, cx);
                     })),
             );
         let panels = if !is_compact {
@@ -480,38 +483,28 @@ impl Render for Mail {
             .children(
                 self.draft
                     .as_ref()
-                    .map(|draft| self.draft_dialog(draft, cx)),
+                    .map(|draft| Self::draft_dialog(draft, cx)),
             )
     }
 }
 
 fn main() {
-    gpui_platform::application().run(|cx: &mut App| {
-        crisp_ui::init(cx);
-        let keys = if cfg!(target_os = "macos") {
-            "cmd-n"
-        } else {
-            "ctrl-n"
-        };
-        cx.bind_keys([KeyBinding::new(keys, NewMessage, None)]);
-
-        let bounds = Bounds::centered(None, size(px(1040.), px(720.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(320.), px(400.))),
-                ..TitleBar::window_options("Mail")
-            },
-            |window, cx| cx.new(|cx| Mail::new(window, cx)),
-        )
-        .detach_and_log_err(cx);
-
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-        cx.activate(true);
-    });
+    common::run_app(
+        1040.,
+        720.,
+        |cx| {
+            let keys = if cfg!(target_os = "macos") {
+                "cmd-n"
+            } else {
+                "ctrl-n"
+            };
+            cx.bind_keys([KeyBinding::new(keys, NewMessage, None)]);
+        },
+        |window_bounds| WindowOptions {
+            window_bounds: Some(window_bounds),
+            window_min_size: Some(size(px(320.), px(400.))),
+            ..TitleBar::window_options("Mail")
+        },
+        |window, cx| cx.new(|cx| Mail::new(window, cx)),
+    );
 }

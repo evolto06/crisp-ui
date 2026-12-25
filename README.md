@@ -362,14 +362,12 @@ When no control has the focus, GPUI sends a shortcut only to handlers of the who
 
 ## Files
 
-- `src/theme.rs`: the palette and the theme.
-- `src/color.rs`: the color math.
-- `src/space.rs`: the spacing scale.
-- `src/corners.rs`: the corner families.
-- `src/layout.rs`: the layouts.
-- One file in `src` for each component.
-- `src/lib.rs`: `init`, which sets the default theme, loads the font and makes Tab move the keyboard focus.
-- `examples/gallery.rs`: every component, on six pages.
+- `src/lib.rs`: public exports and `init`, which sets the default theme, loads the font and makes Tab move the keyboard focus.
+- `src/style/`: palette, theme, color math, spacing scale, corner families, icons, nested corners and the theme editor.
+- `src/layout/`: `Page`, `Columns`, `Split`, `Card`, `ScrollArea`, `SplitPanels` and `Toolbar`.
+- `src/inputs/`, `src/navigation/`, `src/data/`, `src/charts/`, `src/feedback/`: components grouped by category.
+- `src/internal/`: private primitives shared by components (focus, popups, modals, drag, accessibility, text layout and tooltips).
+- `examples/gallery/`: every component, split into one module per page.
 - `examples/hello.rs`: the smallest useful application.
 - `examples/settings.rs`, `examples/dashboard.rs`, `examples/mail.rs`: small applications of different kinds, with made-up data.
 - `examples/calculator.rs`: a small calculator that can be recolored while it runs.

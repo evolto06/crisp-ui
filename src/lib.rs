@@ -1,126 +1,42 @@
 //! A desktop UI library built on [GPUI](https://gpui.rs).
 //!
 //! Call [`init`] once when the application starts, then use the components in
-//! any GPUI view. `examples/gallery.rs` shows every component, and
+//! any GPUI view. `examples/gallery/` shows every component, and
 //! `examples/settings.rs`, `examples/dashboard.rs` and `examples/mail.rs` are
 //! small applications.
 
-mod accessible;
-mod accordion;
-mod alert;
-mod avatar;
-mod breadcrumbs;
-mod button;
-mod calendar;
-mod card;
-mod chart;
-mod checkbox;
-mod color;
-mod color_picker;
-mod combobox;
-mod command_palette;
-mod corners;
-mod date_picker;
-mod dialog;
-mod donut_chart;
-mod drag;
-mod empty_state;
-mod file_drop;
-mod focus;
-mod icon;
-mod layout;
-mod list;
-mod menu;
-mod modal;
-mod nested;
-mod notification;
-mod number;
-mod number_input;
-mod pagination;
-mod popover;
-mod popup;
-mod progress;
-mod radio_group;
-mod scroll_area;
-mod search;
-mod segmented_control;
-mod select;
-mod sidebar;
-mod skeleton;
-mod slider;
-mod space;
-mod split_panels;
-mod stat;
-mod stepper;
-mod switch;
-mod table;
-mod tabs;
-mod tag;
-#[cfg(test)]
-mod testing;
-mod text_field;
-mod text_layout;
-mod theme;
-mod theme_editor;
-mod time_picker;
-mod title_bar;
-mod toolbar;
-mod tooltip;
-mod tree;
+#![warn(missing_docs)]
 
-pub use accordion::{Accordion, AccordionItem};
-pub use alert::Alert;
-pub use avatar::Avatar;
-pub use breadcrumbs::Breadcrumbs;
-pub use button::{Button, ButtonShape, ButtonVariant};
-pub use calendar::Calendar;
-pub use card::Card;
-pub use chart::{BarChart, LineChart};
-pub use checkbox::Checkbox;
-pub use color_picker::{ColorPicker, ColorPickerEvent};
-pub use combobox::{Combobox, ComboboxEvent};
-pub use command_palette::{Command, CommandPalette};
-pub use corners::{Corners, Edge, RadiusScale};
-pub use date_picker::DatePicker;
-pub use dialog::Dialog;
-pub use donut_chart::DonutChart;
-pub use empty_state::EmptyState;
-pub use file_drop::FileDrop;
-pub use icon::Icon;
-pub use layout::{Breakpoint, Columns, Page, Split};
-pub use list::{List, ListItem};
-pub use menu::{ContextMenu, Menu, MenuItem};
-pub use nested::{Container, Nested, nested};
-pub use notification::Notification;
-pub use number_input::{NumberInput, NumberInputEvent};
-pub use pagination::Pagination;
-pub use popover::Popover;
-pub use progress::Progress;
-pub use radio_group::RadioGroup;
-pub use scroll_area::ScrollArea;
-pub use segmented_control::SegmentedControl;
-pub use select::Select;
-pub use sidebar::Sidebar;
-pub use skeleton::Skeleton;
-pub use slider::Slider;
-pub use space::Space;
-pub use split_panels::SplitPanels;
-pub use stat::{Sparkline, Stat};
-pub use stepper::Stepper;
-pub use switch::Switch;
-pub use table::{SortOrder, Table, TableColumn};
-pub use tabs::Tabs;
-pub use tag::Tag;
-pub use text_field::{TextField, TextFieldEvent};
-pub use theme::{
-    ButtonTokens, Fill, FocusRing, Mode, Palette, SurfacePadding, TextStyle, Theme, Tone,
-    ToneColors,
+mod charts;
+mod data;
+mod feedback;
+mod inputs;
+mod internal;
+mod layout;
+mod navigation;
+mod style;
+
+#[cfg(test)]
+use internal::testing;
+
+pub use charts::{BarChart, DonutChart, LineChart, Sparkline, Stat};
+pub use data::{Avatar, List, ListItem, Progress, Skeleton, SortOrder, Table, TableColumn, Tag};
+pub use feedback::{Alert, Dialog, EmptyState, Notification, Popover};
+pub use inputs::{
+    Button, ButtonShape, ButtonVariant, Calendar, Checkbox, ColorPicker, ColorPickerEvent,
+    Combobox, ComboboxEvent, DatePicker, FileDrop, NumberInput, NumberInputEvent, RadioGroup,
+    SegmentedControl, Select, Slider, Switch, TextField, TextFieldEvent, TimePicker,
+    TimePickerEvent,
 };
-pub use theme_editor::ThemeEditor;
-pub use time_picker::{TimePicker, TimePickerEvent};
-pub use title_bar::TitleBar;
-pub use toolbar::Toolbar;
-pub use tree::{Tree, TreeItem};
+pub use layout::{Breakpoint, Card, Columns, Page, ScrollArea, Split, SplitPanels, Toolbar};
+pub use navigation::{
+    Accordion, AccordionItem, Breadcrumbs, Command, CommandPalette, ContextMenu, Menu, MenuItem,
+    Pagination, Sidebar, Stepper, Tabs, TitleBar, Tree, TreeItem,
+};
+pub use style::{
+    ButtonTokens, Container, Corners, Edge, Fill, FocusRing, Icon, Mode, Nested, Palette,
+    RadiusScale, Space, SurfacePadding, TextStyle, Theme, ThemeEditor, Tone, ToneColors, nested,
+};
 
 /// Dates and times, as [`DatePicker`] and [`TimePicker`] use them.
 pub use jiff;
@@ -131,6 +47,11 @@ use gpui::App;
 
 /// Sets the default theme in the system's light or dark mode, loads its font,
 /// and makes Tab and Shift+Tab move the keyboard focus.
+///
+/// # Panics
+///
+/// Panics if the bundled IBM Plex Sans font files fail to register with GPUI's
+/// text system.
 pub fn init(cx: &mut App) {
     let fonts = [
         include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf").as_slice(),
@@ -144,8 +65,8 @@ pub fn init(cx: &mut App) {
     let mode = Mode::from(cx.window_appearance());
     Theme::new(Palette::default(), mode).apply(cx);
 
-    focus::init(cx);
-    text_field::bind_keys(cx);
-    popup::bind_keys(cx);
-    modal::bind_keys(cx);
+    internal::focus::init(cx);
+    inputs::text_field::bind_keys(cx);
+    internal::popup::bind_keys(cx);
+    internal::modal::bind_keys(cx);
 }

@@ -5,15 +5,15 @@
 // Without this, Windows opens a console next to the window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[path = "common/mod.rs"]
+mod common;
+
 use crisp_ui::{
     BarChart, Button, Card, Columns, DonutChart, Icon, LineChart, Notification, Page,
     SegmentedControl, SortOrder, Space, Split, Stat, Table, TableColumn, Tag, TextField,
     TextFieldEvent, Theme, Tone,
 };
-use gpui::{
-    App, Bounds, Context, Entity, FontWeight, SharedString, TitlebarOptions, Window, WindowBounds,
-    WindowOptions, div, prelude::*, px, size,
-};
+use gpui::{Context, Entity, FontWeight, SharedString, Window, div, prelude::*, px};
 
 /// What the dashboard shows for one choice of days.
 struct Period {
@@ -191,7 +191,7 @@ impl Dashboard {
                             .on_click(|_, window, cx| {
                                 Notification::new(Tone::Neutral, "This is only an example")
                                     .description("No file was made.")
-                                    .show(window, cx)
+                                    .show(window, cx);
                             }),
                     ),
             )
@@ -351,34 +351,11 @@ fn capitalized(text: &str) -> String {
     let mut letters = text.chars();
     letters
         .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
+        .map_or_default(|first| first.to_uppercase().chain(letters).collect())
 }
 
 fn main() {
-    gpui_platform::application().run(|cx: &mut App| {
-        crisp_ui::init(cx);
-        let bounds = Bounds::centered(None, size(px(1120.), px(800.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(320.), px(400.))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Dashboard".into()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
-            |window, cx| cx.new(|cx| Dashboard::new(window, cx)),
-        )
-        .detach_and_log_err(cx);
-
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-        cx.activate(true);
+    common::run_window("Dashboard", 1120., 800., |window, cx| {
+        cx.new(|cx| Dashboard::new(window, cx))
     });
 }
