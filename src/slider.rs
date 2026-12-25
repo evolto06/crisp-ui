@@ -133,36 +133,46 @@ impl RenderOnce for Slider {
             .rounded(round)
             .border(theme.border_width)
             .border_color(fill.border)
-            .bg(fill.background())
+            .map(|thumb| {
+                if is_disabled {
+                    thumb.bg(fill.border)
+                } else {
+                    thumb.bg(fill.background())
+                }
+            })
             .when(!is_disabled, |thumb| {
                 thumb.shadow(theme.control_shadows(&fill))
             })
             .when(shows_focus, |thumb| {
                 thumb.child(focus_ring(round, theme.border_width, theme))
             });
+        // The line goes on to where the thumb's edge can get, so that it lines up
+        // with what is above and below the slider.
+        let overhang = thumb_size.px() / 2.;
+        let line = || {
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left(-overhang)
+                .rounded(round)
+        };
         let track = div()
             .relative()
             .w_full()
             .h(Space::S4)
-            .rounded(round)
-            .bg(if is_disabled {
+            .child(line().right(-overhang).bg(if is_disabled {
                 theme.hover
             } else {
                 theme.border
-            })
-            .child(
-                div()
-                    .h_full()
-                    .w(relative(fraction))
-                    .rounded(round)
-                    .map(|filled| {
-                        if is_disabled {
-                            filled.bg(fill.border)
-                        } else {
-                            filled.bg(fill.background())
-                        }
-                    }),
-            )
+            }))
+            .child(line().right(relative(1. - fraction)).map(|filled| {
+                if is_disabled {
+                    filled.bg(fill.border)
+                } else {
+                    filled.bg(fill.background())
+                }
+            }))
             .child(drag_area(state.clone(), set_at.clone()))
             .child(thumb);
 
@@ -180,7 +190,7 @@ impl RenderOnce for Slider {
             .items_center()
             .h(theme.min_target)
             // The middle of the thumb reaches the ends of the track.
-            .px(thumb_size.px() / 2.)
+            .px(overhang)
             .child(track)
             .map(|slider| {
                 if is_disabled {
