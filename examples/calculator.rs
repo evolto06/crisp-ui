@@ -4,13 +4,13 @@
 // Without this, Windows opens a console next to the window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use crisp_ui::{
+    Button, ButtonVariant, Card, Checkbox, Columns, Corners, Dialog, Mode, Page, Palette,
+    SegmentedControl, Select, Space, Split, Switch, TextField, TextFieldEvent, Theme,
+};
 use gpui::{
     App, Bounds, ClipboardItem, Context, Entity, FontWeight, Subscription, TitlebarOptions, Window,
     WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
-};
-use rust_ui_library::{
-    Button, ButtonVariant, Card, Checkbox, Columns, Corners, Dialog, Mode, Page, Palette,
-    SegmentedControl, Select, Space, Split, Switch, TextField, TextFieldEvent, Theme,
 };
 
 /// The whole application is recolored from one of these.
@@ -396,7 +396,7 @@ fn with_separators(number: u64) -> String {
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        rust_ui_library::init(cx);
+        crisp_ui::init(cx);
 
         let bounds = Bounds::centered(None, size(px(960.), px(640.)), cx);
         cx.open_window(
@@ -404,7 +404,7 @@ fn main() {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 window_min_size: Some(size(px(320.), px(400.))),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("rust_ui_library".into()),
+                    title: Some("Calculator".into()),
                     ..Default::default()
                 }),
                 ..Default::default()

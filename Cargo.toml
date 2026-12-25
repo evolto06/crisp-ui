@@ -1,5 +1,5 @@
 [package]
-name = "rust_ui_library"
+name = "crisp-ui"
 version = "0.1.0"
 edition = "2024"
 description = "A pure-Rust desktop UI library built on GPUI, themed from a few base colors"

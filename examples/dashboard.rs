@@ -5,14 +5,14 @@
 // Without this, Windows opens a console next to the window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use gpui::{
-    App, Bounds, Context, Entity, FontWeight, SharedString, TitlebarOptions, Window, WindowBounds,
-    WindowOptions, div, prelude::*, px, size,
-};
-use rust_ui_library::{
+use crisp_ui::{
     BarChart, Button, Card, Columns, DonutChart, Icon, LineChart, Notification, Page,
     SegmentedControl, SortOrder, Space, Split, Stat, Table, TableColumn, Tag, TextField,
     TextFieldEvent, Theme, Tone,
+};
+use gpui::{
+    App, Bounds, Context, Entity, FontWeight, SharedString, TitlebarOptions, Window, WindowBounds,
+    WindowOptions, div, prelude::*, px, size,
 };
 
 /// What the dashboard shows for one choice of days.
@@ -357,7 +357,7 @@ fn capitalized(text: &str) -> String {
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        rust_ui_library::init(cx);
+        crisp_ui::init(cx);
         let bounds = Bounds::centered(None, size(px(1120.), px(800.)), cx);
         cx.open_window(
             WindowOptions {

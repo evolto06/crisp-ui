@@ -6,11 +6,7 @@
 
 use std::rc::Rc;
 
-use gpui::{
-    AnyElement, App, Bounds, Context, Entity, KeyBinding, SharedString, TitlebarOptions, Window,
-    WindowBounds, WindowOptions, actions, div, prelude::*, px, rgb, size,
-};
-use rust_ui_library::{
+use crisp_ui::{
     Accordion, AccordionItem, Alert, Avatar, BarChart, Breadcrumbs, Button, ButtonVariant, Card,
     Checkbox, ColorPicker, Columns, Combobox, Command, CommandPalette, ContextMenu, DatePicker,
     DonutChart, EmptyState, FileDrop, Icon, LineChart, List, ListItem, Menu, MenuItem, Mode,
@@ -18,6 +14,10 @@ use rust_ui_library::{
     Skeleton, Slider, SortOrder, Space, Split, SplitPanels, Stat, Stepper, Switch, Table,
     TableColumn, Tabs, Tag, TextField, Theme, ThemeEditor, TimePicker, Tone, Tree, TreeItem,
     jiff::{Zoned, civil::Date, civil::time},
+};
+use gpui::{
+    AnyElement, App, Bounds, Context, Entity, KeyBinding, SharedString, TitlebarOptions, Window,
+    WindowBounds, WindowOptions, actions, div, prelude::*, px, rgb, size,
 };
 
 actions!(gallery, [OpenCommands]);
@@ -918,7 +918,7 @@ impl Render for Gallery {
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        rust_ui_library::init(cx);
+        crisp_ui::init(cx);
         let keys = if cfg!(target_os = "macos") {
             "cmd-k"
         } else {

@@ -7,7 +7,7 @@ use gpui::{
 
 use crate::{FocusRing, Theme};
 
-actions!(rust_ui_library, [FocusNext, FocusPrevious, Dismiss]);
+actions!(crisp_ui, [FocusNext, FocusPrevious, Dismiss]);
 
 /// Whether the focus has just moved with the keyboard, so that the focused
 /// control has to be scrolled into view when it is next drawn.

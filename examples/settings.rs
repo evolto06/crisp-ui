@@ -5,14 +5,14 @@
 // Without this, Windows opens a console next to the window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use gpui::{
-    AnyElement, App, Bounds, Context, Entity, TitlebarOptions, Window, WindowBounds, WindowOptions,
-    div, prelude::*, px, size,
-};
-use rust_ui_library::{
+use crisp_ui::{
     Alert, Avatar, Button, ButtonVariant, Card, ColorPicker, ColorPickerEvent, Columns, Corners,
     Dialog, Icon, Mode, Notification, Page, Palette, Progress, RadioGroup, SegmentedControl,
     Select, Sidebar, Space, Switch, TextField, TextFieldEvent, Theme, Tone,
+};
+use gpui::{
+    AnyElement, App, Bounds, Context, Entity, TitlebarOptions, Window, WindowBounds, WindowOptions,
+    div, prelude::*, px, size,
 };
 
 const PAGES: [(&str, Icon); 4] = [
@@ -371,7 +371,7 @@ impl Render for Settings {
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        rust_ui_library::init(cx);
+        crisp_ui::init(cx);
         let bounds = Bounds::centered(None, size(px(960.), px(720.)), cx);
         cx.open_window(
             WindowOptions {

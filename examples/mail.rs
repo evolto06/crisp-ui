@@ -5,14 +5,14 @@
 // Without this, Windows opens a console next to the window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use gpui::{
-    AnyElement, App, Bounds, Context, Entity, Focusable, FontWeight, KeyBinding, SharedString,
-    Window, WindowBounds, WindowOptions, actions, div, prelude::*, px, size,
-};
-use rust_ui_library::{
+use crisp_ui::{
     Avatar, Breakpoint, Button, ButtonVariant, Dialog, EmptyState, Icon, List, ListItem, Mode,
     Notification, Page, ScrollArea, Select, Space, SplitPanels, Tag, TextField, TextFieldEvent,
     Theme, TitleBar, Tone,
+};
+use gpui::{
+    AnyElement, App, Bounds, Context, Entity, Focusable, FontWeight, KeyBinding, SharedString,
+    Window, WindowBounds, WindowOptions, actions, div, prelude::*, px, size,
 };
 
 actions!(mail, [NewMessage]);
@@ -487,7 +487,7 @@ impl Render for Mail {
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        rust_ui_library::init(cx);
+        crisp_ui::init(cx);
         let keys = if cfg!(target_os = "macos") {
             "cmd-n"
         } else {

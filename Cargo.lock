@@ -1076,6 +1076,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "crisp-ui"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui_platform",
+ "jiff",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "criterion"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4582,16 +4592,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
 dependencies = [
  "memchr",
-]
-
-[[package]]
-name = "rust_ui_library"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "gpui_platform",
- "jiff",
- "unicode-segmentation",
 ]
 
 [[package]]

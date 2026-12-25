@@ -200,7 +200,7 @@ impl Default for FocusRing {
 /// application. Usually only the [`Palette`] needs to change:
 ///
 /// ```
-/// use rust_ui_library::{Mode, Palette, Theme};
+/// use crisp_ui::{Mode, Palette, Theme};
 ///
 /// let palette = Palette {
 ///     accent: gpui::rgb(0x0b7a75).into(),

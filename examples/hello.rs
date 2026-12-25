@@ -1,8 +1,8 @@
 //! The smallest useful application: a field, a button and a message. Run it
 //! with `cargo run --example hello`.
 
+use crisp_ui::{Button, ButtonVariant, Card, Notification, Page, TextField, Tone};
 use gpui::{App, Context, Entity, Window, WindowOptions, div, prelude::*};
-use rust_ui_library::{Button, ButtonVariant, Card, Notification, Page, TextField, Tone};
 
 struct Hello {
     name: Entity<TextField>,
@@ -28,7 +28,7 @@ impl Render for Hello {
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        rust_ui_library::init(cx);
+        crisp_ui::init(cx);
         cx.open_window(WindowOptions::default(), |window, cx| {
             cx.new(|cx| Hello {
                 name: cx.new(|cx| TextField::new("Your name", window, cx).with_text("Mara")),

@@ -3,13 +3,13 @@
 // Without this, Windows opens a console next to the window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use crisp_ui::{
+    Button, ButtonShape, ButtonVariant, Card, Columns, Mode, Page, Palette, SegmentedControl,
+    Space, Theme, Toolbar,
+};
 use gpui::{
     AnyElement, App, Bounds, Context, FontWeight, TitlebarOptions, Window, WindowBounds,
     WindowOptions, div, prelude::*, px, size,
-};
-use rust_ui_library::{
-    Button, ButtonShape, ButtonVariant, Card, Columns, Mode, Page, Palette, SegmentedControl,
-    Space, Theme, Toolbar,
 };
 
 const VARIANTS: [(&str, ButtonVariant); 4] = [
@@ -101,7 +101,7 @@ fn row(label: &'static str, items: impl IntoIterator<Item = AnyElement>) -> impl
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        rust_ui_library::init(cx);
+        crisp_ui::init(cx);
 
         let bounds = Bounds::centered(None, size(px(960.), px(640.)), cx);
         cx.open_window(
