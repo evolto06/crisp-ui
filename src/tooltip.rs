@@ -1,0 +1,77 @@
+use gpui::{
+    Anchor, AnyView, App, Context, Pixels, Render, SharedString, Window, anchored, deferred, div,
+    point, prelude::*, px,
+};
+
+use crate::{Space, Theme, modal::open_modals, nested::modal_depth};
+
+const MARGIN: Pixels = Space::S8.px();
+
+struct Tooltip {
+    text: SharedString,
+    /// How many modals its control is inside of.
+    modal_depth: usize,
+}
+
+impl Render for Tooltip {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // GPUI keeps a tooltip while the mouse is where the control is, even
+        // when a modal has covered the control.
+        let is_covered = open_modals(window, cx) > self.modal_depth;
+        div().when(!is_covered, |tooltip| {
+            tooltip.child(bubble(self.text.clone(), cx))
+        })
+    }
+}
+
+/// The tooltip that GPUI shows while the mouse rests on a control. Call it while
+/// the control is rendered.
+pub(crate) fn on_hover(
+    text: SharedString,
+    cx: &App,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let modal_depth = modal_depth(cx);
+    move |_, cx| {
+        cx.new(|_| Tooltip {
+            text: text.clone(),
+            modal_depth,
+        })
+        .into()
+    }
+}
+
+/// The same tooltip below a control that has the keyboard focus. Without it,
+/// people who don't use a mouse could never read the text.
+pub(crate) fn on_focus(text: SharedString, cx: &App) -> impl IntoElement + use<> {
+    div().absolute().left_0().bottom_0().child(
+        deferred(
+            anchored()
+                .anchor(Anchor::TopLeft)
+                .offset(point(px(0.), MARGIN))
+                .snap_to_window_with_margin(MARGIN)
+                .child(bubble(text, cx)),
+        )
+        .with_priority(20),
+    )
+}
+
+fn bubble(text: SharedString, cx: &App) -> impl IntoElement + use<> {
+    let theme = Theme::get(cx);
+    div()
+        .max_w(px(280.))
+        .px(Space::S8)
+        .py(Space::S4)
+        .rounded(theme.radius.chip)
+        // The page's colors swapped, so that it stands out from everything.
+        .bg(theme.text)
+        .text_color(theme.background)
+        .text_size(theme.small.size)
+        .line_height(theme.small.line_height)
+        .font_family(theme.font_family.clone())
+        .shadow(theme.card_shadows())
+        .debug_selector({
+            let text = text.clone();
+            move || format!("tooltip {text}")
+        })
+        .child(text)
+}
