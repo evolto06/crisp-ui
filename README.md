@@ -15,7 +15,7 @@ The same components in the dark mode with sharp corners:
 
 ## State of the project
 
-This is an early version, and names can still change. It was built and tried on Linux. The code compiles for Windows, but it hasn't been used there yet, and macOS and screen readers haven't been tried at all.
+This is an early version, and names can still change. Most of the testing was on Linux. On Windows, the gallery and the mail example build and draw correctly, but not every control has been used there yet. macOS and screen readers haven't been tried.
 
 ## Start
 
