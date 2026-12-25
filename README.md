@@ -1,4 +1,4 @@
-# rust_ui_library
+# Crisp UI
 
 A desktop UI library in pure Rust, built on [GPUI](https://gpui.rs) 0.3. No web view, HTML, CSS or JavaScript. It has the parts that most desktop applications need: inputs, navigation, data, charts, feedback and layouts, all drawn from one theme.
 
@@ -23,7 +23,7 @@ Add these to the `Cargo.toml` of your application:
 
 ```toml
 [dependencies]
-rust_ui_library = { git = "https://github.com/evolto06/rust_ui_library" }
+crisp-ui = { git = "https://github.com/evolto06/crisp-ui" }
 gpui = { version = "0.3.0", default-features = false }
 gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
 ```
@@ -31,8 +31,8 @@ gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
 This is a whole application, which is also in `examples/hello.rs`:
 
 ```rust
+use crisp_ui::{Button, ButtonVariant, Card, Notification, Page, TextField, Tone};
 use gpui::{App, Context, Entity, Window, WindowOptions, div, prelude::*};
-use rust_ui_library::{Button, ButtonVariant, Card, Notification, Page, TextField, Tone};
 
 struct Hello {
     name: Entity<TextField>,
@@ -58,7 +58,7 @@ impl Render for Hello {
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        rust_ui_library::init(cx);
+        crisp_ui::init(cx);
         cx.open_window(WindowOptions::default(), |window, cx| {
             cx.new(|cx| Hello {
                 name: cx.new(|cx| TextField::new("Your name", window, cx).with_text("Mara")),
@@ -72,8 +72,8 @@ fn main() {
 ## Run the examples
 
 ```sh
-git clone https://github.com/evolto06/rust_ui_library
-cd rust_ui_library
+git clone https://github.com/evolto06/crisp-ui
+cd crisp-ui
 cargo run --example gallery     # every component, and the theme editor
 cargo run --example hello       # the application above
 cargo run --example settings    # a settings window with forms
@@ -291,7 +291,7 @@ Every measure comes from the theme: `theme.button`, `theme.radius`, `theme.focus
 
 ## Use the components
 
-Call `rust_ui_library::init(cx)` once at startup, then use the components in any GPUI view:
+Call `crisp_ui::init(cx)` once at startup, then use the components in any GPUI view:
 
 ```rust
 Button::new("save", "Save")
@@ -307,7 +307,7 @@ Inputs:
 - `Slider`: a number that doesn't have to be exact.
 - `Select`: a dropdown. `Combobox`: a dropdown with a search field, for long lists.
 - `Checkbox`: an option in a form. `Switch`: a setting that takes effect at once.
-- `DatePicker`: a date from a calendar, with an earliest and a latest day. `Calendar` is the same without the field. `TimePicker`: a time from a list, or typed, such as `930` or `9:30 pm`. Both use the types of [jiff](https://docs.rs/jiff), which is at `rust_ui_library::jiff`.
+- `DatePicker`: a date from a calendar, with an earliest and a latest day. `Calendar` is the same without the field. `TimePicker`: a time from a list, or typed, such as `930` or `9:30 pm`. Both use the types of [jiff](https://docs.rs/jiff), which is at `crisp_ui::jiff`.
 - `ColorPicker`: a color from an area, a code such as `#0B7A75`, or your own set.
 - `FileDrop`: an area to drop files on, with a button that opens the file dialog.
 - `RadioGroup`: one choice, with room for a description of each. `SegmentedControl`: one choice from a few short words.
