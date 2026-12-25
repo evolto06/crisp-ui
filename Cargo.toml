@@ -1,0 +1,15 @@
+[package]
+name = "rust_ui_library"
+version = "0.1.0"
+edition = "2024"
+description = "A pure-Rust desktop UI library built on GPUI, themed from a few base colors"
+publish = false
+
+[dependencies]
+gpui = { version = "0.3.0", default-features = false }
+jiff = "0.2.46"
+unicode-segmentation = "1.14"
+
+[dev-dependencies]
+gpui = { version = "0.3.0", default-features = false, features = ["test-support"] }
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
